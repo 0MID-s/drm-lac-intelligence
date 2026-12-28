@@ -15,7 +15,7 @@ CARIBBEAN_SIDS <- c("ATG","BRB","GRD","HTI","JAM","LCA","TTO","VCT","DOM")
 
 # Provenance helper — apply to every output CSV
 # Per-source reliability values: WDI live=9, WDI synthetic=5,
-# INFORM live=8, INFORM synthetic=4, EM-DAT=6
+# INFORM live=8, INFORM synthetic=4, hand-typed estimates=4
 add_provenance <- function(df, source_name, reliability, is_synth) {
   dplyr::mutate(df,
     data_source      = source_name,
@@ -295,77 +295,78 @@ inform_out <- load_inform()
 readr::write_csv(inform_out, here::here("data/raw/inform_lac.csv"), na = "")
 message("INFORM: wrote ", nrow(inform_out), " rows to data/raw/inform_lac.csv")
 
-# ── Section 3: EM-DAT Historical Loss Constants ────────────────────────────────
-# Source: EM-DAT 2023 Annual Report (emdat.be) — LAC economic losses 1990-2022
-# Source: GAR 2022 (UNDRR) — direct economic losses by country
-# Source: Swiss Re sigma 1/2024 — regional protection gap context
-# Cite: Below, R. et al. (2023). EM-DAT: The Emergency Events Database. CRED/UCLouvain.
-# Cite: UNDRR (2022). Global Assessment Report on Disaster Risk Reduction. United Nations.
+# ── Section 3: Disaster Loss Estimates (typed by hand) ─────────────────────────
+# Approximate figures typed by hand. They have not been traced to EM-DAT or to the
+# UNDRR Global Assessment Report, so every row is marked is_synthetic = TRUE.
+# Known problems (checked 2026-12-28):
+#   Haiti: 316,000 deaths is the Haitian government's figure for the 2010 earthquake.
+#   CRED, which runs EM-DAT, listed 222,570 (cred.be, CredCrunch23.pdf).
+#   Mexico: the 9,500 deaths are from 1985, before the 1990-2022 period starts.
+# To replace them: register at https://www.emdat.be and export country totals.
+# Credit: EM-DAT project (2023), CRED / UCLouvain, Brussels, Belgium, www.emdat.be
 
 make_emdat_lac <- function(wdi_data) {
-  message("EM-DAT: building constants from EM-DAT 2023 and GAR 2022 published figures")
+  message("Disaster losses: using hand-typed estimates (not traced to EM-DAT)")
 
-  # Hardcoded EM-DAT/GAR2022 LAC country-level loss statistics
-  # total_deaths_1990_2022: EM-DAT 2023 Annual Report Table 1 LAC
+  # Country-level loss estimates, typed by hand
+  # total_deaths_1990_2022: approximate deaths
   # total_losses_usd_m: economic losses in millions USD (intermediate — dropped before write)
-  # Remaining countries use proportional synthetic estimates anchored to
-  # EM-DAT 2023 LAC regional totals (355,000 deaths; ~$152B losses)
   emdat_raw <- tibble::tribble(
     ~iso3,  ~country,                 ~hazard_type, ~total_deaths_1990_2022, ~total_losses_usd_m,
-    # Haiti — 2010 earthquake dominates (EM-DAT: 316,000 deaths; $7.8B losses)
+    # Haiti — 2010 earthquake dominates (estimate: 316,000 deaths; $7.8B losses)
     "HTI",  "Haiti",                  "EQ",          316000L,                  7804,
-    # Brazil — flooding (EM-DAT: 2,800 deaths; $15B losses incl. 2011 megaflood)
+    # Brazil — flooding (estimate: 2,800 deaths; $15B losses incl. 2011 megaflood)
     "BRA",  "Brazil",                 "FL",            2800L,                 15000,
     # Mexico — earthquakes (1985: 9,500 deaths; $5.2B losses)
     "MEX",  "Mexico",                 "EQ",            9500L,                  5200,
-    # Dominican Republic — tropical cyclones (EM-DAT: 2,200 deaths; $3.5B)
+    # Dominican Republic — tropical cyclones (estimate: 2,200 deaths; $3.5B)
     "DOM",  "Dominican Republic",     "TC",            2200L,                  3500,
-    # Guatemala — flooding/landslides (EM-DAT: 3,200 deaths; $2.1B)
+    # Guatemala — flooding/landslides (estimate: 3,200 deaths; $2.1B)
     "GTM",  "Guatemala",              "FL",            3200L,                  2100,
-    # Chile — earthquakes (EM-DAT: 700 deaths incl. 2010 Maule; $30B losses)
+    # Chile — earthquakes (estimate: 700 deaths incl. 2010 Maule; $30B losses)
     "CHL",  "Chile",                  "EQ",             700L,                 30000,
-    # Colombia — flooding and landslides (EM-DAT: 4,100 deaths; $6.3B)
+    # Colombia — flooding and landslides (estimate: 4,100 deaths; $6.3B)
     "COL",  "Colombia",               "FL",            4100L,                  6300,
-    # Venezuela — flooding (EM-DAT: 1,400 deaths; $1.8B)
+    # Venezuela — flooding (estimate: 1,400 deaths; $1.8B)
     "VEN",  "Venezuela",              "FL",            1400L,                  1800,
-    # Honduras — hurricanes Mitch+Eta+Iota (EM-DAT: 7,000 deaths; $3.8B)
+    # Honduras — hurricanes Mitch+Eta+Iota (estimate: 7,000 deaths; $3.8B)
     "HND",  "Honduras",               "TC",            7000L,                  3800,
-    # Nicaragua — hurricane Mitch (EM-DAT: 3,000 deaths; $1.5B)
+    # Nicaragua — hurricane Mitch (estimate: 3,000 deaths; $1.5B)
     "NIC",  "Nicaragua",              "TC",            3000L,                  1500,
-    # Peru — earthquake+El Nino floods (EM-DAT: 3,500 deaths; $3.2B)
+    # Peru — earthquake+El Nino floods (estimate: 3,500 deaths; $3.2B)
     "PER",  "Peru",                   "FL",            3500L,                  3200,
-    # El Salvador — earthquakes 2001 (EM-DAT: 1,100 deaths; $1.6B)
+    # El Salvador — earthquakes 2001 (estimate: 1,100 deaths; $1.6B)
     "SLV",  "El Salvador",            "EQ",            1100L,                  1600,
-    # Ecuador — earthquakes+floods (EM-DAT: 1,800 deaths; $3.4B)
+    # Ecuador — earthquakes+floods (estimate: 1,800 deaths; $3.4B)
     "ECU",  "Ecuador",                "EQ",            1800L,                  3400,
-    # Argentina — droughts and floods (EM-DAT: 800 deaths; $5.8B)
+    # Argentina — droughts and floods (estimate: 800 deaths; $5.8B)
     "ARG",  "Argentina",              "FL",             800L,                  5800,
-    # Bolivia — flooding (EM-DAT: 1,200 deaths; $1.1B)
+    # Bolivia — flooding (estimate: 1,200 deaths; $1.1B)
     "BOL",  "Bolivia",                "FL",            1200L,                  1100,
-    # Panama — flooding (EM-DAT: 150 deaths; $0.5B)
+    # Panama — flooding (estimate: 150 deaths; $0.5B)
     "PAN",  "Panama",                 "FL",             150L,                   500,
-    # Costa Rica — flooding and earthquakes (EM-DAT: 350 deaths; $1.2B)
+    # Costa Rica — flooding and earthquakes (estimate: 350 deaths; $1.2B)
     "CRI",  "Costa Rica",             "FL",             350L,                  1200,
-    # Jamaica — hurricanes (EM-DAT: 180 deaths; $0.8B)
+    # Jamaica — hurricanes (estimate: 180 deaths; $0.8B)
     "JAM",  "Jamaica",                "TC",             180L,                   800,
-    # Cuba — hurricanes (EM-DAT: 400 deaths; $4.0B) — not in LAC_ISO3 list
-    # Trinidad and Tobago — flooding (EM-DAT: 80 deaths; $0.3B)
+    # Cuba — hurricanes (estimate: 400 deaths; $4.0B) — not in LAC_ISO3 list
+    # Trinidad and Tobago — flooding (estimate: 80 deaths; $0.3B)
     "TTO",  "Trinidad and Tobago",    "FL",              80L,                   300,
-    # Belize — hurricanes (EM-DAT: 95 deaths; $0.4B)
+    # Belize — hurricanes (estimate: 95 deaths; $0.4B)
     "BLZ",  "Belize",                 "TC",              95L,                   400,
-    # Guyana — flooding (EM-DAT: 70 deaths; $0.2B)
+    # Guyana — flooding (estimate: 70 deaths; $0.2B)
     "GUY",  "Guyana",                 "FL",              70L,                   200,
-    # Suriname — flooding (EM-DAT: 30 deaths; $0.1B)
+    # Suriname — flooding (estimate: 30 deaths; $0.1B)
     "SUR",  "Suriname",               "FL",              30L,                   100,
-    # Antigua and Barbuda — hurricanes (EM-DAT: 15 deaths; $0.3B)
+    # Antigua and Barbuda — hurricanes (estimate: 15 deaths; $0.3B)
     "ATG",  "Antigua and Barbuda",    "TC",              15L,                   300,
-    # Barbados — hurricanes (EM-DAT: 5 deaths; $0.1B)
+    # Barbados — hurricanes (estimate: 5 deaths; $0.1B)
     "BRB",  "Barbados",               "TC",               5L,                   100,
-    # Grenada — Hurricane Ivan 2004 (EM-DAT: 39 deaths; $0.9B)
+    # Grenada — Hurricane Ivan 2004 (estimate: 39 deaths; $0.9B)
     "GRD",  "Grenada",                "TC",              39L,                   900,
-    # Saint Lucia — hurricanes and flooding (EM-DAT: 20 deaths; $0.2B)
+    # Saint Lucia — hurricanes and flooding (estimate: 20 deaths; $0.2B)
     "LCA",  "Saint Lucia",            "TC",              20L,                   200,
-    # Saint Vincent — La Soufriere 2021 + storms (EM-DAT: 10 deaths; $0.1B)
+    # Saint Vincent — La Soufriere 2021 + storms (estimate: 10 deaths; $0.1B)
     "VCT",  "Saint Vincent",          "VO",              10L,                   100
   )
 
@@ -383,7 +384,7 @@ make_emdat_lac <- function(wdi_data) {
     # Drop total_losses_usd_m BEFORE writing — must not appear in CSV
     dplyr::select(-total_losses_usd_m, -pop_total, -gdp_usd)
 
-  add_provenance(emdat_norm, "EM-DAT/GAR2022-published", 6, FALSE)
+  add_provenance(emdat_norm, "Hand-typed estimate (not traced to EM-DAT)", 4, TRUE)
 }
 
 emdat_out <- make_emdat_lac(wdi_out)
@@ -685,12 +686,18 @@ th_out <- add_provenance(
 readr::write_csv(th_out, here::here("data/raw/thinkhazard_lac.csv"), na = "")
 message("ThinkHazard: wrote ", nrow(th_out), " rows to data/raw/thinkhazard_lac.csv")
 
-# ── Section 5: Global Mangrove Watch (GMW v3) ──────────────────────────────────
-# Source: Global Mangrove Watch v3 — JAXA/EORC
-# DOI: 10.5281/zenodo.6894273
-# Cite: Bunting et al. (2022). Global Mangrove Watch v3. Remote Sensing 14(22), 5657.
-# Cite: JAXA/EORC (2022). Global Mangrove Watch v3 country statistics. Zenodo.
-# Note: No tryCatch needed — fully hardcoded from published dataset; no network dependency.
+# ── Section 5: Mangrove Area Estimates (typed by hand) ─────────────────────────
+# Approximate figures typed by hand, so every row is marked is_synthetic = TRUE.
+# They do not match Global Mangrove Watch v3.0. Its country table (Bunting et al.
+# 2022, Table A1) gives these 2020 areas, for example (checked 2026-12-28):
+#   Guyana    28,859 ha    (137,000 here)
+#   Mexico    1,005,518 ha (775,412 here)
+#   Honduras  60,564 ha    (38,000 here)
+# To replace them: country statistics file at https://doi.org/10.5281/zenodo.6894273
+# Cite: Bunting, P. et al. (2022). Global Mangrove Extent Change 1996-2020: Global
+# Mangrove Watch Version 3.0. Remote Sensing 14(15), 3657.
+# https://doi.org/10.3390/rs14153657 (dataset licence: CC BY 4.0)
+# Note: No tryCatch needed — values are typed in; no network dependency.
 
 GMW_LAC_CONSTANTS <- tibble::tribble(
   ~iso3,  ~country,                   ~mangrove_ha_1996, ~mangrove_ha_2020,
@@ -724,7 +731,7 @@ GMW_LAC_CONSTANTS <- tibble::tribble(
 ) |>
   dplyr::mutate(change_ha = mangrove_ha_2020 - mangrove_ha_1996)
 
-gmw_out <- add_provenance(GMW_LAC_CONSTANTS, "GMW-v3-JAXA-2020", 8L, FALSE)
+gmw_out <- add_provenance(GMW_LAC_CONSTANTS, "Hand-typed estimate (does not match GMW v3.0)", 4L, TRUE)
 readr::write_csv(gmw_out, here::here("data/raw/gmw_lac.csv"), na = "")
 message("GMW: wrote ", nrow(gmw_out), " rows to data/raw/gmw_lac.csv")
 

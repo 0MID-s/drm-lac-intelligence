@@ -81,7 +81,7 @@ plot_choropleth_drm <- function(scores_df, scenario = "baseline", year = 2024) {
     ggplot2::labs(
       title   = "Multi-Hazard Composite Risk \u2014 LAC Region",
       caption = paste0(
-        "Source: INFORM Risk Index v2024, ThinkHazard API, World Bank WDI | ",
+        "Inputs: World Bank WDI, and synthetic values modelled on INFORM and ThinkHazard | ",
         "Scenario: ", scenario, " ", year
       )
     )
@@ -278,7 +278,7 @@ plot_hazard_stacked_drm <- function(scores_df) {
       subtitle = "Stacked normalised hazard component scores [0\u20131]",
       x       = "Hazard Component Score",
       y       = NULL,
-      caption = "Source: INFORM Risk Index v2024, ThinkHazard API | Note: hazard_CY = Tropical Cyclone"
+      caption = "Inputs: synthetic values modelled on INFORM and ThinkHazard | Note: hazard_CY = Tropical Cyclone"
     ) +
     theme_drm()
 }
@@ -455,13 +455,13 @@ plot_sendai_heatmap_drm <- function(scores_df) {
         "Partial"      = unname(RISK_PALETTE["medium"]),
         "Not Reported" = unname(RISK_PALETTE["high"])
       ),
-      name = "Reporting Status"
+      name = "Estimated Status"
     ) +
     ggplot2::labs(
       title   = "Sendai Framework Alignment \u2014 Targets E & G",
       x       = NULL,
       y       = NULL,
-      caption = "Source: UNDRR Sendai Monitor \u2014 ordinal classification"
+      caption = "Estimated from governance and risk scores \u2014 not UNDRR Sendai Monitor data"
     ) +
     theme_drm()
 }

@@ -328,7 +328,7 @@ SEISMIC_CODE_YEAR <- c(
 
 #' CDRP damage ratio by sub-region
 #' Source: World Bank CDRP 2021 LAC infrastructure damage study
-#' Multiplier: direct EM-DAT losses × ratio = total structural investment gap needed
+#' Multiplier: estimated direct losses × ratio = total structural investment gap needed
 CDRP_RATIO_BY_REGION <- c(
   "South America" = 3.5,
   "Central America" = 4.0,
@@ -365,7 +365,7 @@ score_structural <- function(lac) {
   )
 
   # --- STRUCT-02: Structural investment gap ---
-  # Gap = annual EM-DAT losses (absolute USD) × CDRP damage ratio
+  # Gap = estimated annual losses (absolute USD) × CDRP damage ratio
   annual_loss_usd  <- dplyr::coalesce(lac$losses_pct_gdp, 0) * lac$gdp_usd
 
   # Apply CDRP ratio by sub-region

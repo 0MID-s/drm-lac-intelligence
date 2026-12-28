@@ -208,11 +208,14 @@ if (!is.null(gmw_cols)) {
 }
 
 # Add pipeline-level provenance columns
+# INFORM, ThinkHazard, disaster losses and mangrove areas are synthetic or typed by
+# hand, so the joined table is marked synthetic even when the World Bank figures are real.
+# Change these two labels only when real source files replace those inputs.
 lac_master <- lac_master |>
   dplyr::mutate(
     data_source      = "pipeline-join",
-    reliability_flag = 6L,
-    is_synthetic     = FALSE
+    reliability_flag = 4L,
+    is_synthetic     = TRUE
   )
 
 # ── Validate final output ──────────────────────────────────────────────────────

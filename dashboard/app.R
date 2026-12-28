@@ -194,6 +194,9 @@ ui <- bslib::page_navbar(
             selected = ""
           ))
         )
+      ),
+      bslib::card_footer(
+        "Data note: the World Bank figures are real, but the hazard and risk inputs are synthetic, and the losses and mangrove areas were typed by hand. The rankings show the method and are not findings about real countries."
       )
     ),
 
