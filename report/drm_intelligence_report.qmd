@@ -51,18 +51,22 @@ ojs_define(scores_ojs = scenarios_long)
 
 # Executive Summary
 
+::: {.callout-warning appearance="simple"}
+**Data note: the World Bank figures are real; the other country inputs are synthetic or typed by hand.** GDP, population, life expectancy and governance come from the World Bank. INFORM and ThinkHazard values are synthetic stand-ins. Disaster losses were typed by hand and have not been traced to EM-DAT. Mangrove areas were typed by hand and do not match Global Mangrove Watch. The Sendai statuses are worked out from governance and risk scores, not from what countries reported to the UN. The rankings show how the method works and are not findings about real countries.
+:::
+
 ::: {.callout-note appearance="simple"}
 ## Methods & Tools
 
 **Multi-Hazard Assessment:** Geometric mean composite index across 5 hazard types; percentile normalisation; sensitivity analysis with ±20% weight variation (rank correlation > 0.90)
 
-**Exposure & Vulnerability:** GDP exposure, population in hazard zones, infrastructure proxy, HDI, World Governance Indicators, adaptive capacity — per IDB HEV methodology
+**Exposure & Vulnerability:** GDP, total population, infrastructure proxy, HDI proxy (life expectancy), World Governance Indicators, adaptive capacity — per IDB HEV methodology
 
 **EWS Readiness:** 4-dimension scoring per Sendai Target G; gap tier classification (Low/Medium/High/Critical)
 
 **Nature-based Solutions:** Coastline-normalised mangrove feasibility; drought NbS via green infrastructure proxies; structural complement identification
 
-**Recovery Readiness Index:** Insurance penetration, social protection coverage, IMF fiscal space, DRM legal framework — original composite index
+**Recovery Readiness Index:** Proxies for insurance penetration, social protection, fiscal space and DRM legal framework — original composite index
 
 **Protection Gap Analysis:** LAC regional gap ~81% anchored to Swiss Re sigma estimates; parametric/CCRIF instrument linkage; links risk transfer instruments to DRM investment planning
 
@@ -70,14 +74,14 @@ ojs_define(scores_ojs = scenarios_long)
 
 **Technical Stack:** Parameterised Quarto HTML report (embed-resources: true); 8 ggplot2 visualisations with custom DRM theme; renv reproducibility lock; rnaturalearth choropleth; coord_polar radar; treemapify structural treemap; ggrepel label placement
 
-**Data Engineering:** wbstats API, INFORM Risk Index, EM-DAT, ThinkHazard, Global Mangrove Watch; synthetic fallback paths; full provenance schema with reliability flags
+**Data Engineering:** World Bank data, plus synthetic and hand-typed inputs modelled on INFORM, EM-DAT, ThinkHazard and Global Mangrove Watch; full provenance schema with reliability flags
 :::
 
 This report presents a multi-hazard DRM intelligence assessment for `r n_countries` LAC countries. Under the **`r params$scenario`** scenario in **`r params$year`**:
 
 - **`r n_high_risk` countries** (composite risk score ≥ 0.60) are in the high-to-critical risk band
 - **`r pct_high_risk`%** of assessed countries face elevated risk under this scenario
-- The regional **protection gap stands at ~`r reg_protection_gap`%** — consistent with Swiss Re sigma estimates for Latin America and the Caribbean
+- The regional **protection gap stands at ~`r reg_protection_gap`%** — set to match a Swiss Re sigma estimate for Latin America and the Caribbean
 - **`r n_priority_ews` countries** are flagged as priority EWS investment targets (high hazard, low readiness)
 
 Haiti and Guatemala lead the extreme-risk band, driven by overlapping seismic, flood, and cyclone exposure compounded by low institutional adaptive capacity. Caribbean SIDS face disproportionate cyclone risk relative to their fiscal space for recovery. Full methodology is documented in [Section 10: Appendix](#appendix-methodology-and-data-coverage).
@@ -129,7 +133,7 @@ md`<small style="color:#666">Risk Score: 0–1 scale · Critical ≥ 0.75 · Hig
 
 # Methodology and Data Sources
 
-The assessment applies a Hazard–Exposure–Vulnerability (HEV) composite index across five hazard types: tropical cyclone/hurricane wind, riverine flood, seismic, volcanic, and drought/ENSO. All hazard component scores are normalised using percentile ranks to [0, 1], then aggregated via geometric mean to prevent masking of high-hazard countries. Exposure indicators are drawn from World Bank WDI. Vulnerability is indexed from HDI, World Governance Indicators, and adaptive capacity proxies. Full scoring methodology and data source citations appear in [Section 10: Appendix](#appendix-methodology-and-data-coverage).
+The assessment applies a Hazard–Exposure–Vulnerability (HEV) composite index across five hazard types: tropical cyclone/hurricane wind, riverine flood, seismic, volcanic, and drought/ENSO. All hazard component scores are normalised using percentile ranks to [0, 1], then aggregated via geometric mean to prevent masking of high-hazard countries. Exposure indicators are World Bank figures plus hand-typed disaster losses. Vulnerability is indexed from life expectancy (an HDI proxy), World Governance Indicators, and adaptive capacity proxies. Full scoring methodology and data source citations appear in [Section 10: Appendix](#appendix-methodology-and-data-coverage).
 
 # Multi-Hazard Assessment
 
@@ -138,7 +142,7 @@ This section presents the multi-hazard composite index for `r n_countries` LAC c
 ```{r}
 #| label: fig-choropleth
 #| echo: false
-#| fig-cap: "Multi-Hazard Composite Risk Index — LAC Region. Source: INFORM Risk Index, ThinkHazard API."
+#| fig-cap: "Multi-Hazard Composite Risk Index — LAC Region. Inputs: synthetic values modelled on INFORM and ThinkHazard."
 #| fig-width: 9
 #| fig-height: 6
 plotly::ggplotly(
@@ -158,7 +162,7 @@ plotly::ggplotly(plot_hazard_stacked_drm(scores), tooltip = "text")
 
 # Exposure and Vulnerability
 
-Exposure is quantified using GDP exposure, population in hazard zones (INFORM Exposure Index), infrastructure density proxy, and agricultural GDP share. Vulnerability is indexed from HDI, World Governance Indicators institutional capacity composite, and adaptive capacity proxies. The Risk = Hazard × Exposure × Vulnerability matrix surfaces countries where moderate hazard combines with high exposure and low adaptive capacity — often more policy-relevant than raw hazard rank.
+Exposure is quantified using GDP, total population, and disaster losses as a share of GDP (an infrastructure proxy). Vulnerability is indexed from life expectancy (an HDI proxy), World Governance Indicators institutional capacity composite, and adaptive capacity proxies. The Risk = Hazard × Exposure × Vulnerability matrix surfaces countries where moderate hazard combines with high exposure and low adaptive capacity — often more policy-relevant than raw hazard rank.
 
 ```{r}
 #| label: fig-risk-matrix
@@ -201,7 +205,7 @@ plotly::ggplotly(plot_ews_dumbbell_drm(scores), tooltip = "text")
 
 # Nature-based Solutions
 
-NbS feasibility is assessed for flood and coastal hazard using Global Mangrove Watch country-level mangrove area and loss rates, and green infrastructure proxies for drought. Countries where mangrove coverage has declined and coastal flood hazard is High+ are flagged as priority NbS investment targets.
+NbS feasibility is assessed for flood and coastal hazard using estimated country-level mangrove area and loss rates, and green infrastructure proxies for drought. Countries where mangrove coverage has declined and coastal flood hazard is High+ are flagged as priority NbS investment targets.
 
 ```{r}
 #| label: nbs-inline
@@ -230,7 +234,7 @@ plot_treemap_drm(scores)
 
 # Recovery Readiness and Protection Gap
 
-The Recovery Readiness Index synthesises: insurance penetration rate (Swiss Re sigma 2023 LAC regional figures), social protection coverage (World Bank ASPIRE database), fiscal space for emergency response (IMF World Economic Outlook primary balance as % GDP), and DRM legal framework maturity (UNDRR Sendai Monitor national strategy indicator). The protection gap — the share of disaster economic losses not covered by insurance or social protection — is estimated at approximately **`r reg_protection_gap`%** for the LAC region, consistent with Swiss Re sigma 2023. This connects parametric insurance design methodology (CCRIF SPC rainfall trigger design) to the development finance DRM framing required for IDB and GFDRR programme design.
+The Recovery Readiness Index combines four proxies: insurance capacity (the inverse of the INFORM risk score), social protection (a governance score), fiscal space (the inverse of disaster losses as a share of GDP), and DRM legal framework (the average of two governance scores). The protection gap — the share of disaster economic losses not covered by insurance or social protection — is set at approximately **`r reg_protection_gap`%** for the LAC region, to match a Swiss Re sigma 2023 estimate. This connects parametric insurance design methodology (CCRIF SPC rainfall trigger design) to the development finance DRM framing required for IDB and GFDRR programme design.
 
 ```{r}
 #| label: fig-protection-gap
@@ -262,12 +266,12 @@ local({
 
 # Sendai Framework Alignment
 
-All analytical outputs are mapped to Sendai Framework for DRR 2015–2030 Targets A–G. Targets A (mortality) and B (affected people) are derived from DESINVENTAR Sendai loss records. Targets C (economic losses) and D (critical infrastructure) use GFDRR damage ratio methodology. Targets E (national DRR strategies), F (local strategies), and G (international cooperation/EWS) are scored as ordinal indicators (Reported / Partial / Not Reported) from UNDRR Sendai Monitor, consistent with official reporting conventions.
+This section looks at two targets of the Sendai Framework for DRR 2015–2030: E (national and local DRR strategies) and G (multi-hazard early warning systems). Each country is shown as Reported, Partial or Not Reported. These statuses are estimated from governance and risk scores. They are not what countries reported to the UNDRR Sendai Monitor, and no loss records were used for the other targets.
 
 ```{r}
 #| label: fig-sendai-heatmap
 #| echo: false
-#| fig-cap: "Sendai Framework Alignment — Targets E & G reporting status per country. Source: UNDRR Sendai Monitor."
+#| fig-cap: "Sendai Framework Alignment — estimated status for Targets E & G per country. Based on governance and risk scores, not UNDRR Sendai Monitor data."
 #| fig-width: 7
 #| fig-height: 8
 plotly::ggplotly(plot_sendai_heatmap_drm(scores), tooltip = "text")
@@ -299,10 +303,10 @@ n_priority <- sum(scores[[scenario_col]] >= 0.6 & scores$ews_gap_tier %in% c("Hi
 #| tbl-cap: "Data Sources and Coverage"
 tibble::tibble(
   Source = c("INFORM Risk Index", "World Bank WDI", "EM-DAT", "ThinkHazard API", "Global Mangrove Watch"),
-  Coverage = c("27 LAC countries", "27 LAC countries", "LAC region aggregates", "27 LAC countries (synthetic fallback)", "27 LAC countries"),
-  Reliability = c("High", "High", "High", "Medium (synthetic baseline)", "High"),
+  Coverage = c("27 LAC countries", "27 LAC countries", "27 LAC countries", "27 LAC countries", "27 LAC countries"),
+  `Data used here` = c("Synthetic values", "World Bank values", "Hand-typed estimates", "Synthetic values", "Hand-typed estimates"),
   Phase = c("2", "2", "2", "2", "2"),
-  Caveats = c("2024 version", "Latest available year varies by indicator", "Published loss summaries only; detailed event data requires registration", "API structural mismatch resolved via synthetic; live path returns 0 results", "Area data; coastline normalisation applied")
+  Caveats = c("Modelled on the 2024 index", "2024 for GDP and population, 2023 for life expectancy and governance; downloaded in March 2026", "Not traced to EM-DAT, which requires registration", "API structural mismatch resolved via synthetic; live path returns 0 results", "Differ from the published GMW v3.0 country table; coastline normalisation applied")
 ) |>
   knitr::kable(format = "html", escape = FALSE)
 ```
@@ -323,4 +327,18 @@ Weight sensitivity was tested by varying each hazard dimension weight by ±20% i
 
 ## Limitations
 
-This assessment uses a synthetic fallback for World Bank WDI indicators, INFORM Risk Index, and ThinkHazard API data in the offline execution environment. The ThinkHazard API returns a flat JSON array that structurally mismatches the expected `hazards` key — the synthetic path is the production baseline by design. EM-DAT event-level economic loss data requires registration for full access; this analysis uses published loss summaries only. Nature-based solutions feasibility is assessed using tabular proxies (mangrove area, forest cover trend) rather than spatial raster analysis, as the latter requires `rgee` authentication and Google Earth Engine credentials. Protection gap multiplier assumptions are scenario-specific constants anchored to Swiss Re sigma — they are not dynamically modelled from first principles.
+The published scores use World Bank figures downloaded in March 2026, and synthetic values for the INFORM Risk Index and ThinkHazard. The files `data/raw/wdi_lac.csv` and `data/processed/lac_master.csv` hold synthetic stand-ins for the World Bank figures, so rebuilding from them changes some results (6 of the 27 composite scores, for example). The ThinkHazard API returns a flat JSON array that structurally mismatches the expected `hazards` key — the synthetic path is the production baseline by design. Disaster losses are hand-typed estimates that have not been traced to EM-DAT, which requires registration. Haiti's figure of 316,000 deaths is the Haitian government's; CRED, which runs EM-DAT, listed 222,570. Mexico's 9,500 deaths are from 1985, before the period starts. Mangrove areas are also hand-typed and differ from the published Global Mangrove Watch v3.0 table (Guyana: 137,000 ha here, 28,859 ha published). Nature-based solutions feasibility is assessed using tabular proxies (mangrove area, forest cover trend) rather than spatial raster analysis, as the latter requires `rgee` authentication and Google Earth Engine credentials. Protection gap multiplier assumptions are scenario-specific constants anchored to Swiss Re sigma — they are not dynamically modelled from first principles.
+
+## Credits
+
+The published scores use World Bank figures:
+
+- World Bank, World Development Indicators and Worldwide Governance Indicators, downloaded in March 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Losses per person, losses as a share of GDP and all scores were calculated from them.
+
+The other inputs are synthetic or typed by hand. These sources shaped them, and their data files are not included:
+
+- EM-DAT project (2023), CRED / UCLouvain, Brussels, Belgium. www.emdat.be
+- Bunting, P. et al. (2022). Global Mangrove Extent Change 1996–2020: Global Mangrove Watch Version 3.0. *Remote Sensing* 14(15), 3657. https://doi.org/10.3390/rs14153657 (dataset licence: CC BY 4.0)
+- European Commission Joint Research Centre, INFORM Risk Index 2024
+- GFDRR, ThinkHazard!
+- Swiss Re Institute, sigma 1/2024 (regional protection gap)
