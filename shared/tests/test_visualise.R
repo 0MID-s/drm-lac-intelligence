@@ -22,9 +22,9 @@ test_that("load_scores returns 27 countries with ordered risk classes", {
 test_that("map: all 27 countries are matched to a polygon, 26 of them in the scenarios", {
   expect_equal(sum(!is.na(plot_choropleth_drm(scores)$data$class)), 27)
   for (s in c("rcp45_2050", "rcp85_2050")) {
-    d <- plot_choropleth_drm(scores, s)$data
-    expect_equal(sum(!is.na(d$class)), 26)
-    expect_match(d$label[d$iso_a3 == "ATG"], "no projection")
+    p <- plot_choropleth_drm(scores, s)
+    expect_equal(sum(!is.na(p$data$class)), 26)
+    expect_match(p$labels$subtitle, "No projection published: Antigua and Barbuda")
   }
   expect_no_error(layer(plot_choropleth_drm(scores), 1))
 })

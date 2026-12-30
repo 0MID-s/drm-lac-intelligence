@@ -1,14 +1,15 @@
 ---
 title: "DRM Risk Intelligence Report — LAC Region"
-subtitle: "Multi-Hazard Assessment | EWS Readiness | Recovery Readiness | Protection Gap"
-date: today
+subtitle: "Multi-hazard risk, early-warning enablers, recovery readiness and mangrove feasibility in 27 countries"
+date: 2026-12-30
 date-format: "D MMMM YYYY"
+bibliography: references.bib
 params:
   scenario: "baseline"
-  year: 2024
 format:
   html:
     code-fold: false
+    html-math-method: mathml
 ---
 
 ```{r}
@@ -18,327 +19,361 @@ format:
 library(here)
 library(readr)
 library(dplyr)
-library(plotly)
 here::i_am("drm-lac-intelligence.Rproj")
 source(here::here("shared/R/viz_utils.R"))
 source(here::here("R/03_visualise.R"))
+knitr::opts_chunk$set(dpi = 150)
 
 scores <- load_scores()
+sens   <- readr::read_csv(here::here("data/processed/sensitivity.csv"), show_col_types = FALSE)
+srcs   <- readr::read_csv(here::here("data/raw/SOURCES.csv"), show_col_types = FALSE)
+check_scenario(params$scenario)
 
-# Param column resolution
-scenario_col <- paste0("composite_", params$scenario, "_", as.character(params$year))
-stopifnot(scenario_col %in% names(scores))
+# ---- helpers for numbers in the text ----
+f1 <- function(x) formatC(x, format = "f", digits = 1)
+f2 <- function(x) formatC(x, format = "f", digits = 2)
+words <- c("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+n_word <- function(n) if (n <= 10) words[n + 1] else as.character(n)
+N_word <- function(n) { w <- n_word(n); paste0(toupper(substr(w, 1, 1)), substr(w, 2, nchar(w))) }
+listing <- function(x) {
+  if (length(x) < 2) return(paste(x))
+  paste(paste(head(x, -1), collapse = ", "), "and", tail(x, 1))
+}
+at  <- function(iso, col) scores[[col]][scores$iso3 == iso]
+dash <- function(x, f) ifelse(is.na(x), "–", f(x))
 
-# Headline numbers for Executive Summary inline R
-n_countries        <- nrow(scores)
-n_high_risk        <- sum(scores[[scenario_col]] >= 0.6, na.rm = TRUE)
-pct_high_risk      <- round(mean(scores[[scenario_col]] >= 0.6, na.rm = TRUE) * 100, 0)
-reg_protection_gap <- round(mean(scores$protection_gap, na.rm = TRUE) * 100, 0)
-n_priority_ews     <- sum(scores$ews_gap_tier %in% c("High", "Critical"), na.rm = TRUE)
-
-# Pass all scenario × year combinations to OJS for interactive explorer
-scenarios_long <- scores |>
-  dplyr::select(
-    country, iso3,
-    dplyr::starts_with("composite_"),
-    ews_gap_tier, nbs_flag,
-    protection_gap
-  ) |>
-  dplyr::mutate(protection_gap_pct = round(protection_gap * 100, 1))
-
-ojs_define(scores_ojs = scenarios_long)
+# ---- headline values ----
+ranked    <- dplyr::arrange(scores, risk_rank)
+sel_class <- scores[[paste0("risk_class_", params$scenario)]]
+sel_risk  <- scores[[paste0("risk_", params$scenario)]]
+high      <- scores$country[sel_class %in% c("High", "Very High")][order(-sel_risk[sel_class %in% c("High", "Very High")])]
+n_vhigh   <- sum(sel_class == "Very High", na.rm = TRUE)
+chg45 <- scores$risk_rcp45_2050 - scores$risk_baseline
+chg85 <- scores$risk_rcp85_2050 - scores$risk_baseline
+moved <- function(s) {
+  a <- as.character(scores$risk_class_baseline); b <- as.character(scores[[paste0("risk_class_", s)]])
+  i <- which(!is.na(b) & a != b)
+  if (length(i) == 0) return("none")
+  listing(paste0(scores$country[i], " (", a[i], " to ", b[i], ")"))
+}
+# Would half a point less vulnerability offset the published change under RCP8.5?
+he85      <- scores$hazard_exposure_rcp85_2050
+offset    <- he85 * (scores$vulnerability - 0.5) <= scores$hazard_exposure_score * scores$vulnerability
+caribbean <- dplyr::filter(scores, sub_region == "Caribbean")
+in_high   <- ranked$risk_class_baseline %in% c("High", "Very High")
+no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
+no_e1_hi  <- ranked$country[is.na(ranked$sendai_e1_score) & ranked$risk_class_baseline %in% c("High", "Very High")]
+lost      <- scores$country[which(scores$mangrove_change_clear & scores$mangrove_change_pct < 0)]
+rho_ins   <- cor(scores$risk_baseline, scores$nonlife_premium_pct_gdp, method = "spearman")
+draws     <- dplyr::filter(sens, kind == "weights")
 ```
 
 # Executive Summary
 
-::: {.callout-warning appearance="simple"}
-**Data note: the World Bank figures are real; the other country inputs are synthetic or typed by hand.** GDP, population, life expectancy and governance come from the World Bank. INFORM and ThinkHazard values are synthetic stand-ins. Disaster losses were typed by hand and have not been traced to EM-DAT. Mangrove areas were typed by hand and do not match Global Mangrove Watch. The Sendai statuses are worked out from governance and risk scores, not from what countries reported to the UN. The rankings show how the method works and are not findings about real countries.
-:::
+This report compares disaster risk in `r nrow(scores)` countries of Latin America and the Caribbean. It covers five hazards: tropical cyclone, flood, earthquake, volcano and drought. Four indices, each from 0 to 10, describe multi-hazard risk, two enabling conditions for early warning, readiness to recover, and the feasibility of mangrove-based protection. All inputs are published data, listed with edition and licence in the [appendix](#appendix-data-and-method).
+
+Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.
+
+- **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High.
+- **Haiti ranks first in every test.** In 1,000 random draws of the hazard weights (±20%), at least `r n_word(draws$top5_kept)` of the five highest-ranked countries stay in the top five.
+- **Hazard alone does not explain risk.** Haiti and Chile have almost the same hazard score (`r f1(at("HTI", "hazard_exposure_score"))` and `r f1(at("CHL", "hazard_exposure_score"))`), but their risk scores are `r f1(at("HTI", "risk_baseline"))` and `r f1(at("CHL", "risk_baseline"))`.
+- **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. This change covers flood, drought, malaria and dengue. It does not cover cyclone wind.
+- **`r N_word(length(no_e1))` countries have no score for their national disaster risk reduction strategy** in the Sendai Framework data used here. `r N_word(length(no_e1_hi))` of them are in the class High: `r listing(no_e1_hi)`.
 
 ::: {.callout-note appearance="simple"}
-## Methods & Tools
+## What these scores can and cannot say
 
-**Multi-Hazard Assessment:** Geometric mean composite index across 5 hazard types; percentile normalisation; sensitivity analysis with ±20% weight variation (rank correlation > 0.90)
+**They can** compare countries on a common public basis, show which component drives a difference, and show where official reporting is missing.
 
-**Exposure & Vulnerability:** GDP, total population, infrastructure proxy, HDI proxy (life expectancy), World Governance Indicators, adaptive capacity — per IDB HEV methodology
-
-**EWS Readiness:** 4-dimension scoring per Sendai Target G; gap tier classification (Low/Medium/High/Critical)
-
-**Nature-based Solutions:** Coastline-normalised mangrove feasibility; drought NbS via green infrastructure proxies; structural complement identification
-
-**Recovery Readiness Index:** Proxies for insurance penetration, social protection, fiscal space and DRM legal framework — original composite index
-
-**Protection Gap Analysis:** LAC regional gap ~81% anchored to Swiss Re sigma estimates; parametric/CCRIF instrument linkage; links risk transfer instruments to DRM investment planning
-
-**Sendai Framework:** All outputs mapped to Targets A–G; qualitative scorecard for Targets E and G
-
-**Technical Stack:** Parameterised Quarto HTML report (embed-resources: true); 8 ggplot2 visualisations with custom DRM theme; renv reproducibility lock; rnaturalearth choropleth; coord_polar radar; treemapify structural treemap; ggrepel label placement
-
-**Data Engineering:** World Bank data, plus synthetic and hand-typed inputs modelled on INFORM, EM-DAT, ThinkHazard and Global Mangrove Watch; full provenance schema with reliability flags
+**They cannot** forecast losses, separate neighbours in the ranking that differ by a few tenths, describe places within a country, or show how climate change alters cyclone wind. They say nothing about the quality of a warning service, and the financing rules are not eligibility tests.
 :::
 
-This report presents a multi-hazard DRM intelligence assessment for `r n_countries` LAC countries. Under the **`r params$scenario`** scenario in **`r params$year`**:
+# Methodology in Brief {#methodology}
 
-- **`r n_high_risk` countries** (composite risk score ≥ 0.60) are in the high-to-critical risk band
-- **`r pct_high_risk`%** of assessed countries face elevated risk under this scenario
-- The regional **protection gap stands at ~`r reg_protection_gap`%** — set to match a Swiss Re sigma estimate for Latin America and the Caribbean
-- **`r n_priority_ews` countries** are flagged as priority EWS investment targets (high hazard, low readiness)
+The risk index follows the INFORM Risk Index of the European Commission's Joint Research Centre and its partners:
 
-Haiti and Guatemala lead the extreme-risk band, driven by overlapping seismic, flood, and cyclone exposure compounded by low institutional adaptive capacity. Caribbean SIDS face disproportionate cyclone risk relative to their fiscal space for recovery. Full methodology is documented in [Section 10: Appendix](#appendix-methodology-and-data-coverage).
+$$\text{Risk} = \sqrt[3]{\text{Hazard and exposure} \times \text{Vulnerability} \times \text{Lack of coping capacity}}$$
 
-## Interactive Scenario Explorer
+Vulnerability and lack of coping capacity are the INFORM 2025 scores. Hazard and exposure is calculated for this report from five hazards with equal weights. Cyclone, flood, earthquake and drought come from INFORM. INFORM has no volcanic score, so the class published by ThinkHazard! is used. The five scores are joined with the INFORM formula, in which a very high score counts for more than it does in a simple mean. Risk classes use the INFORM limits.
 
-Use the selectors below to explore how composite risk rankings shift across climate scenarios and time horizons. The charts in subsequent sections are rendered for the default scenario (`r params$scenario`, `r params$year`).
-
-```{ojs}
-//| echo: false
-viewof scenario_sel = Inputs.select(
-  ["baseline", "rcp45", "rcp85"],
-  {label: "Scenario", value: "baseline", format: d => ({baseline: "Baseline (2024 calibration)", rcp45: "RCP 4.5 (moderate warming)", rcp85: "RCP 8.5 (high warming)"})[d]}
-)
-
-viewof year_sel = Inputs.select(
-  [2024, 2030, 2050],
-  {label: "Year", value: 2024}
-)
-```
-
-```{ojs}
-//| echo: false
-data = transpose(scores_ojs)
-
-col = `composite_${scenario_sel}_${year_sel}`
-
-ranked = data
-  .filter(d => d[col] != null)
-  .map(d => ({
-    "Country":            d.country,
-    "Risk Score":         d[col].toFixed(3),
-    "Risk Level":         d[col] >= 0.75 ? "Critical" : d[col] >= 0.60 ? "High" : d[col] >= 0.40 ? "Medium" : "Low",
-    "EWS Gap":            d.ews_gap_tier,
-    "NbS Strategy":       d.nbs_flag,
-    "Protection Gap (%)": d.protection_gap_pct
-  }))
-  .sort((a, b) => b["Risk Score"] - a["Risk Score"])
-
-n_high_ojs  = ranked.filter(d => parseFloat(d["Risk Score"]) >= 0.60).length
-pct_high_ojs = Math.round(n_high_ojs / ranked.length * 100)
-
-md`**${scenario_sel} · ${year_sel}** — **${n_high_ojs} of ${ranked.length} countries** (${pct_high_ojs}%) in the high-to-critical risk band`
-
-Inputs.table(ranked, {rows: 27, layout: "fixed"})
-
-md`<small style="color:#666">Risk Score: 0–1 scale · Critical ≥ 0.75 · High 0.60–0.74 · Medium 0.40–0.59 · Low < 0.40</small>`
-```
-
-# Methodology and Data Sources
-
-The assessment applies a Hazard–Exposure–Vulnerability (HEV) composite index across five hazard types: tropical cyclone/hurricane wind, riverine flood, seismic, volcanic, and drought/ENSO. All hazard component scores are normalised using percentile ranks to [0, 1], then aggregated via geometric mean to prevent masking of high-hazard countries. Exposure indicators are World Bank figures plus hand-typed disaster losses. Vulnerability is indexed from life expectancy (an HDI proxy), World Governance Indicators, and adaptive capacity proxies. Full scoring methodology and data source citations appear in [Section 10: Appendix](#appendix-methodology-and-data-coverage).
+INFORM hazard scores already contain the number and the share of people exposed. Population is therefore not multiplied in again.
 
 # Multi-Hazard Assessment
 
-This section presents the multi-hazard composite index for `r n_countries` LAC countries under the **`r params$scenario`** scenario (**`r params$year`**). Haiti and Guatemala anchor the extreme-risk band owing to their overlapping seismic, flood, and cyclone exposure. The Caribbean SIDS sub-cluster faces disproportionate cyclone exposure relative to adaptive capacity.
-
 ```{r}
 #| label: fig-choropleth
-#| echo: false
-#| fig-cap: "Multi-Hazard Composite Risk Index — LAC Region. Inputs: synthetic values modelled on INFORM and ThinkHazard."
-#| fig-width: 9
-#| fig-height: 6
-plotly::ggplotly(
-  plot_choropleth_drm(scores, scenario = params$scenario, year = params$year),
-  tooltip = "text"
-)
+#| fig-cap: "Multi-hazard risk class. Six small islands are drawn as points."
+#| fig-alt: "Map of Latin America and the Caribbean with 27 countries coloured by risk class."
+#| fig-width: 7
+#| fig-height: 7.4
+plot_choropleth_drm(scores, params$scenario)
 ```
+
+The highest hazard score belongs to `r scores$country[which.max(scores$hazard_exposure_score)]` (`r f1(max(scores$hazard_exposure_score))`), which ranks only `r at("MEX", "risk_rank")`th for risk. @fig-hazards shows the five scores behind the combined value.
 
 ```{r}
-#| label: fig-hazard-stacked
-#| echo: false
-#| fig-cap: "Hazard Composition by Country — five hazard type contributions to composite index."
+#| label: fig-hazards
+#| fig-cap: "Hazard and exposure scores by country."
+#| fig-alt: "Heatmap of five hazard scores for 27 countries."
 #| fig-width: 9
-#| fig-height: 7
-plotly::ggplotly(plot_hazard_stacked_drm(scores), tooltip = "text")
+#| fig-height: 8
+plot_hazard_heatmap_drm(scores)
 ```
 
-# Exposure and Vulnerability
+Two points need care when reading @fig-hazards. INFORM gives a river flood score of zero to `r n_word(sum(scores$hz_river_flood == 0))` island states (`r listing(scores$country[scores$hz_river_flood == 0])`), so their flood score rests on coastal flood alone. Volcanic hazard has only three published classes, which is why many countries share the same value.
 
-Exposure is quantified using GDP, total population, and disaster losses as a share of GDP (an infrastructure proxy). Vulnerability is indexed from life expectancy (an HDI proxy), World Governance Indicators institutional capacity composite, and adaptive capacity proxies. The Risk = Hazard × Exposure × Vulnerability matrix surfaces countries where moderate hazard combines with high exposure and low adaptive capacity — often more policy-relevant than raw hazard rank.
+# Vulnerability and Coping Capacity
+
+@fig-risk-matrix sets hazard against the social side of risk. The vertical axis is the geometric mean of vulnerability and lack of coping capacity.
 
 ```{r}
 #| label: fig-risk-matrix
-#| echo: false
-#| fig-cap: "Risk Matrix: Hazard × Vulnerability. Bubble size = Exposure Index. Colour = sub-region."
+#| fig-cap: "Risk matrix, baseline."
+#| fig-alt: "Scatter chart of hazard and exposure against vulnerability and lack of coping capacity."
 #| fig-width: 9
 #| fig-height: 7
-plotly::ggplotly(
-  plot_risk_matrix_drm(scores, scenario = params$scenario, year = params$year),
-  tooltip = "text"
-)
+plot_risk_matrix_drm(scores)
 ```
 
 ```{r}
 #| label: fig-radar
-#| echo: false
-#| fig-cap: "DRM Dimension Profile — selected highest-risk countries. All dimensions normalised 0–1."
+#| fig-cap: "Profiles of the four highest-risk countries that have a value on every axis."
+#| fig-alt: "Radar chart with five axes for four countries."
 #| fig-width: 8
 #| fig-height: 6
-# Select top 4 by composite score under current params
-top_countries <- scores |>
-  dplyr::arrange(desc(.data[[scenario_col]])) |>
-  dplyr::slice_head(n = 4) |>
-  dplyr::pull(country)
-plot_radar_drm(scores, countries = top_countries)
+complete <- dplyr::filter(ranked, !is.na(ews_enablers_score))
+plot_radar_drm(scores, countries = complete$country[1:4])
 ```
 
-# Early Warning Systems Readiness
+# Climate Scenarios to 2050
 
-EWS readiness is scored across four Sendai Target G dimensions: (1) monitoring capacity — hydrometeorological station density and seismic network coverage; (2) warning dissemination — cell-broadcast adoption and multi-channel reach; (3) community preparedness — DRR inclusion in national education curricula and community drill frequency; (4) institutional coordination — NMHS mandate and multi-agency protocol documentation. The EWS Readiness Gap Index is the arithmetic difference between the normalised multi-hazard score and the normalised EWS readiness score. Countries with gap > 0.4 are classified as priority EWS investment targets (`r n_priority_ews` countries identified under the current scenario).
+The scenarios use INFORM Climate Change, a dataset of the Joint Research Centre. It publishes the hazard and exposure score for a period around 2050 under RCP4.5 and RCP8.5 with population held constant. The change in that score is added to the baseline score of this report. Everything else stays the same.
 
 ```{r}
-#| label: fig-ews-dumbbell
-#| echo: false
-#| fig-cap: "EWS Readiness Gap: distance between hazard exposure and EWS readiness score per country."
+#| label: fig-scenarios
+#| fig-cap: "Risk today and around 2050."
+#| fig-alt: "Dot chart of baseline risk and risk under two emission scenarios for 27 countries."
+#| fig-width: 9
+#| fig-height: 7.5
+plot_scenario_change_drm(scores)
+```
+
+Class changes under RCP4.5: `r moved("rcp45_2050")`. Under RCP8.5: `r moved("rcp85_2050")`. The order of the countries hardly moves: the rank correlation with the baseline is above `r f2(floor(100 * min(sens$spearman[sens$test %in% c("RCP4.5, 2050", "RCP8.5, 2050")])) / 100)` in both scenarios.
+
+Four limits matter here:
+
+- **Cyclone wind is missing.** The Joint Research Centre left it out because its changes cannot be modelled with sufficient geographic accuracy [@jrc-brochure]. The gap matters most in the Caribbean, where cyclone is the highest of the four INFORM-based hazard scores in `r n_word(sum(caribbean$highest_scored_hazard == "Tropical cyclone"))` of `r n_word(nrow(caribbean))` countries.
+- **A change of zero does not mean no climate risk.** `r listing(scores$country[which(chg85 == 0)])` show no change. The method report notes that the resolution of the climate models exceeds the size of small island states, especially for drought [@jrc-method].
+- **Antigua and Barbuda is not in the dataset** and has no scenario value.
+- **The published score also holds a conflict part, which is kept constant and dampens the change.** With that part taken out, `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050, conflict part taken out"])` countries change class under RCP8.5 instead of `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050"])`: Haiti then just reaches Very High.
+
+There is no value for 2030, because the dataset does not cover it.
+
+# Early-Warning Enablers
+
+This index covers two conditions that a warning system needs, with equal weight:
+
+- **Strategy:** the Sendai Framework Monitor score E-1, in which governments rate the adoption and implementation of their national disaster risk reduction strategy. INFORM holds one value per country, based on reports for 2014 to 2023.
+- **Reach:** the mean of internet users, mobile subscriptions (capped at 100 per 100 people) and access to electricity.
+
+It does not measure hazard monitoring, forecasting or the capacity to respond. No open dataset with values for all 27 countries was found for these.
+
+```{r}
+#| label: fig-ews
+#| fig-cap: "Early-warning enablers by country."
+#| fig-alt: "Dot chart of strategy score and communication reach for 27 countries."
 #| fig-width: 9
 #| fig-height: 7
-plotly::ggplotly(plot_ews_dumbbell_drm(scores), tooltip = "text")
+plot_ews_dumbbell_drm(scores)
 ```
 
-# Nature-based Solutions
+Reach differs little between countries. Its values run from `r f1(min(scores$ews_reach))` (`r scores$country[which.min(scores$ews_reach)]`) to `r f1(max(scores$ews_reach))`. The strategy score runs from `r f1(min(scores$ews_strategy, na.rm = TRUE))` (`r scores$country[which.min(scores$ews_strategy)]`) to `r f1(max(scores$ews_strategy, na.rm = TRUE))`. The `r n_word(length(no_e1))` countries without an E-1 score get no index value: `r listing(no_e1)`.
 
-NbS feasibility is assessed for flood and coastal hazard using estimated country-level mangrove area and loss rates, and green infrastructure proxies for drought. Countries where mangrove coverage has declined and coastal flood hazard is High+ are flagged as priority NbS investment targets.
+# Nature-based Solutions: Mangroves
 
-```{r}
-#| label: nbs-inline
-#| include: false
-top_nbs <- scores |>
-  dplyr::arrange(desc(nbs_feasibility_score)) |>
-  dplyr::slice_head(n = 1) |>
-  dplyr::pull(country)
-n_nbs_priority <- sum(scores$nbs_flag == "NbS Primary", na.rm = TRUE)
-```
-
-The highest NbS feasibility score is recorded for **`r top_nbs`**, driven by extensive mangrove coverage and high coastal flood exposure. **`r n_nbs_priority` countries** are classified as NbS Primary — where restoration can substitute structural engineering at lower lifecycle cost. Structural complements are recommended for countries where NbS feasibility is constrained by land-use patterns or urban density.
-
-# Structural Risk Reduction
-
-Structural vulnerability proxies — informal settlement population share, seismic building code adoption, and construction material quality — are combined with historical loss records to estimate a structural risk reduction investment gap per country. The gap is defined as the difference between modelled current risk-adjusted loss and projected loss under improved building standards.
+The index covers one solution, coastal protection by existing mangroves. It joins the mapped area in 2025 (70%, on a logarithmic scale) with the net change since 2010 (30%). It does not show whether mangroves stand where people need protection.
 
 ```{r}
-#| label: fig-treemap
-#| echo: false
-#| fig-cap: "Structural Investment Gap — area proportional to log(gap USD M). Raw values labelled."
-#| fig-width: 9
-#| fig-height: 6
-plot_treemap_drm(scores)
-```
-
-# Recovery Readiness and Protection Gap
-
-The Recovery Readiness Index combines four proxies: insurance capacity (the inverse of the INFORM risk score), social protection (a governance score), fiscal space (the inverse of disaster losses as a share of GDP), and DRM legal framework (the average of two governance scores). The protection gap — the share of disaster economic losses not covered by insurance or social protection — is set at approximately **`r reg_protection_gap`%** for the LAC region, to match a Swiss Re sigma 2023 estimate. This connects parametric insurance design methodology (CCRIF SPC rainfall trigger design) to the development finance DRM framing required for IDB and GFDRR programme design.
-
-```{r}
-#| label: fig-protection-gap
-#| echo: false
-#| fig-cap: "Protection Gap Projection under three climate scenarios (2024–2050). Multiplier methodology in Appendix."
+#| label: fig-nbs
+#| fig-cap: "Mapped mangrove area in 2025 and net change since 2010."
+#| fig-alt: "Dot chart of mangrove area for 24 countries on a logarithmic scale."
 #| fig-width: 9
 #| fig-height: 7
-local({
-  p <- plotly::ggplotly(plot_protection_gap_drm(scores), tooltip = "text")
-  # Collapse legend to one entry per scenario (3 items) — plotly creates one
-  # trace per country×scenario, which produces a 45-item legend by default.
-  seen <- character(0)
-  for (i in seq_along(p$x$data)) {
-    nm       <- p$x$data[[i]]$name %||% ""
-    scenario <- sub(".*,([^,)]+)\\).*", "\\1", nm)
-    if (scenario %in% seen) {
-      p$x$data[[i]]$showlegend <- FALSE
-    } else {
-      seen                  <- c(seen, scenario)
-      p$x$data[[i]]$name    <- c("baseline" = "Baseline",
-                                  "rcp45"    = "RCP 4.5",
-                                  "rcp85"    = "RCP 8.5")[scenario] %||% scenario
-      p$x$data[[i]]$showlegend <- TRUE
-    }
-  }
-  p
-})
+plot_nbs_drm(scores)
 ```
 
-# Sendai Framework Alignment
+`r scores$country[which.max(scores$nbs_mangrove_score)]` and `r scores$country[order(-scores$nbs_mangrove_score)][2]` score highest because of their large areas. `r listing(lost)` lost more than the uncertainty of the maps. The published uncertainty is the same percentage of the area in every country, so changes between about −15% and +17% are treated as no change. `r listing(scores$country[!scores$mangroves_mapped])` have no mapped mangroves and get no score.
 
-This section looks at two targets of the Sendai Framework for DRR 2015–2030: E (national and local DRR strategies) and G (multi-hazard early warning systems). Each country is shown as Reported, Partial or Not Reported. These statuses are estimated from governance and risk scores. They are not what countries reported to the UNDRR Sendai Monitor, and no loss records were used for the other targets.
+# Recovery Readiness and Insurance
+
+The index is the mean of three components: non-life insurance premiums as a share of GDP (relative to the highest value in the group), the share of people covered by at least one social protection benefit, and the World Bank score for government effectiveness.
 
 ```{r}
-#| label: fig-sendai-heatmap
-#| echo: false
-#| fig-cap: "Sendai Framework Alignment — estimated status for Targets E & G per country. Based on governance and risk scores, not UNDRR Sendai Monitor data."
-#| fig-width: 7
-#| fig-height: 8
-plotly::ggplotly(plot_sendai_heatmap_drm(scores), tooltip = "text")
+#| label: fig-insurance
+#| fig-cap: "Insurance premiums and multi-hazard risk."
+#| fig-alt: "Scatter chart of non-life insurance premiums as a share of GDP against risk."
+#| fig-width: 9
+#| fig-height: 6.5
+plot_insurance_drm(scores)
 ```
 
-# Conclusions and Recommendations
+`r listing(scores$country[order(-scores$recovery_readiness_score)][1:2])` score highest (`r listing(f1(sort(scores$recovery_readiness_score, decreasing = TRUE)[1:2]))`), `r listing(scores$country[order(scores$recovery_readiness_score)][1:2])` lowest (`r listing(f1(sort(scores$recovery_readiness_score)[1:2]))`). Countries with higher risk tend to have lower premiums (rank correlation `r sub("-", "−", f2(rho_ins))`). This is a pattern and not proof of a cause; national income, for example, may influence both. The premiums cover all non-life insurance and do not show how much disaster loss is insured.
+
+The report gives no figure for the insurance protection gap. None of the sources examined publishes one for these countries.
+
+# Financing Instruments
+
+Three rules point to an instrument that is worth examining. The limits of 5 and "High" were chosen for this report. The limit for the strategy score is the point above which the UN benchmark calls implementation "substantial" [@sdg-153].
 
 ```{r}
-#| label: conclusions-inline
-#| include: false
-n_priority <- sum(scores[[scenario_col]] >= 0.6 & scores$ews_gap_tier %in% c("High", "Critical"), na.rm = TRUE)
+#| label: tbl-finance
+#| tbl-cap: "Screening rules and the countries they flag"
+flag <- function(x) listing(ranked$country[ranked[[x]]])
+par_m <- listing(ranked$country[ranked$fin_parametric & ranked$ccrif_member])
+par_n <- listing(ranked$country[ranked$fin_parametric & !ranked$ccrif_member])
+tibble::tibble(
+  Instrument = c("Contingent credit", "Parametric insurance, member of CCRIF SPC",
+                 "Parametric insurance, not a member", "Technical assistance"),
+  Rule = c("Risk class High or Very High, and E-1 above 0.5",
+           "Cyclone or earthquake score of 5 or more",
+           "Cyclone or earthquake score of 5 or more",
+           "No E-1 score, or 0.5 or less"),
+  Countries = c(flag("fin_contingent_credit"), par_m, par_n, flag("fin_technical_assistance"))
+) |> knitr::kable()
 ```
 
-**`r n_priority` priority investment targets** are identified across the LAC region at the intersection of high multi-hazard exposure, low EWS readiness, and large structural and protection gaps. Recommendations are structured against Sendai Framework priorities and IDB Country Development Challenges (CDCs), with explicit linkage to IDB's DRM lending instrument categories:
+- **Contingent credit.** One example is the World Bank's Catastrophe Deferred Drawdown Option. It is open to IBRD-eligible countries that have an adequate macroeconomic policy framework and a satisfactory programme to manage disaster risk [@cat-ddo]. The rule tests only a proxy for the last condition.
+- **Parametric insurance.** CCRIF SPC insures tropical cyclones, earthquakes, excess rainfall and river flooding, among other risks [@ccrif]. In all, `r sum(scores$ccrif_member)` of the `r nrow(scores)` countries are members. The others would need another provider.
 
-1. **Contingent credit facilities** for countries with high composite risk scores and low fiscal space — enabling rapid post-disaster disbursement without increasing debt distress
-2. **Parametric insurance co-financing** via CCRIF SPC for Caribbean SIDS facing disproportionate cyclone exposure — bridging the protection gap with index-based triggers calibrated to loss thresholds
-3. **NbS technical assistance** for the `r n_nbs_priority` countries classified as NbS Primary — prioritising mangrove restoration and green infrastructure over structural engineering where lifecycle cost analysis supports substitution
-4. **EWS investment** for the `r n_priority_ews` countries with High/Critical EWS gaps — focusing on multi-channel dissemination and community preparedness to close the hazard-readiness gap
+# Links to the Sendai Framework
 
+The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015–2030 by theme [@sendai]. **These links are not official scores and do not measure progress towards the seven global targets.** The only official Sendai figure in this report is the E-1 score.
 
-# Appendix: Methodology and Data Coverage {#appendix-methodology-and-data-coverage}
+| Index | Closest part of the framework | Nature of the link |
+|---|---|---|
+| Multi-hazard risk | Priority 1, understanding disaster risk | By theme. Targets A to D count deaths, people affected and damage, which this report does not measure |
+| Early-warning enablers | Target E, national and local strategies; target G, access to early warning | The E-1 score belongs to target E. Reach is a rough proxy for access to warnings |
+| Recovery readiness | Priority 3, paragraphs 30 (b) on insurance and 30 (j) on social safety nets | By theme |
+| Mangrove feasibility | Priority 3, paragraph 30 (n) on ecosystems | By theme |
 
-## Data Sources and Coverage
+# Conclusions
+
+1. **Haiti, Honduras and Guatemala stand out for social weakness more than for hazard.** Mexico and Colombia have higher hazard scores (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("COL", "hazard_exposure_score"))`, against `r f1(at("HTI", "hazard_exposure_score"))` to `r f1(at("GTM", "hazard_exposure_score"))`) but lower risk.
+2. **A modest cut in vulnerability would offset the projected change to 2050.** A vulnerability score lower by half a point would offset the change under RCP8.5 in `r sum(offset, na.rm = TRUE)` of `r sum(!is.na(offset))` countries. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
+3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score. Support for strategy and reporting should come before instruments that depend on them.
+4. **Insurance markets tend to be thinner where risk is higher.** Only `r n_word(sum(ranked$ccrif_member & in_high))` of the `r n_word(sum(in_high))` countries in the class High belong to the regional risk pool CCRIF SPC: `r listing(ranked$country[ranked$ccrif_member & in_high])`.
+
+# Scores by Country
+
+```{r}
+#| label: tbl-scores
+#| tbl-cap: "All indices, ordered by baseline risk. A dash means that a source has no value."
+ranked |>
+  dplyr::transmute(
+    Country = country,
+    `Hazard and exposure` = f1(hazard_exposure_score),
+    Vulnerability = f1(vulnerability),
+    `Lack of coping capacity` = f1(lack_coping_capacity),
+    `Risk, baseline` = paste0(f2(risk_baseline), " (", risk_class_baseline, ")"),
+    `Risk, RCP4.5 2050` = dash(risk_rcp45_2050, f2),
+    `Risk, RCP8.5 2050` = dash(risk_rcp85_2050, f2),
+    `Early-warning enablers` = dash(ews_enablers_score, f1),
+    `Recovery readiness` = f1(recovery_readiness_score),
+    `Mangrove feasibility` = dash(nbs_mangrove_score, f1)
+  ) |>
+  knitr::kable(align = c("l", rep("r", 9)))
+```
+
+# Appendix: Data and Method {#appendix-data-and-method}
+
+## Data sources
+
+All files were retrieved on `r format(as.Date(max(srcs$retrieved)), "%d %B %Y")` by `R/01_fetch.R`. Checksums and full addresses are in `data/raw/SOURCES.csv`. Missing values stay missing.
 
 ```{r}
 #| label: tbl-data-sources
-#| echo: false
-#| tbl-cap: "Data Sources and Coverage"
-tibble::tibble(
-  Source = c("INFORM Risk Index", "World Bank WDI", "EM-DAT", "ThinkHazard API", "Global Mangrove Watch"),
-  Coverage = c("27 LAC countries", "27 LAC countries", "27 LAC countries", "27 LAC countries", "27 LAC countries"),
-  `Data used here` = c("Synthetic values", "World Bank values", "Hand-typed estimates", "Synthetic values", "Hand-typed estimates"),
-  Phase = c("2", "2", "2", "2", "2"),
-  Caveats = c("Modelled on the 2024 index", "2024 for GDP and population, 2023 for life expectancy and governance; downloaded in March 2026", "Not traced to EM-DAT, which requires registration", "API structural mismatch resolved via synthetic; live path returns 0 results", "Differ from the published GMW v3.0 country table; coastline normalisation applied")
-) |>
-  knitr::kable(format = "html", escape = FALSE)
+#| tbl-cap: "Data sources"
+srcs |>
+  dplyr::transmute(
+    Publisher = publisher,
+    Dataset = paste0(title, ". ", edition),
+    `File in data/raw` = used_in,
+    Licence = paste0("[", licence, "](", licence_url, ")")
+  ) |>
+  knitr::kable()
 ```
 
-## Composite Index Methodology
+```{r}
+#| label: tbl-years
+#| tbl-cap: "Years of the country indicators"
+years <- function(col) { stopifnot(col %in% names(scores)); y <- range(scores[[col]]); if (y[1] == y[2]) as.character(y[1]) else paste(y, collapse = " to ") }
+tibble::tibble(
+  Indicator = c("Internet users, % of population", "Mobile subscriptions per 100 people", "Access to electricity, % of population",
+                "Government effectiveness, −2.5 to +2.5", "Non-life insurance premiums, % of GDP",
+                "Covered by at least one social protection benefit, % of population"),
+  `Year of the values` = c(years("internet_users_pct_year"), years("mobile_subs_per_100_year"),
+                           years("electricity_access_pct_year"), years("gov_effectiveness_year"),
+                           years("nonlife_premium_pct_gdp_year"), years("social_protection_year"))
+) |> knitr::kable()
+```
 
-The multi-hazard composite index is computed using a geometric mean of five normalised hazard component scores. Percentile normalisation is applied rather than min-max to prevent outlier compression — a critical design choice given Haiti and Guatemala's extreme seismic and flood exposure. The formula is:
+## Formulas
 
-$$\text{Composite}_{i} = \left(\prod_{h=1}^{5} \text{Hazard}_{ih}\right)^{1/5}$$
+**Combined hazard score**, as in the INFORM workbook, for hazard scores $h_1$ to $h_5$ with equal weights:
 
-All component scores are first transformed from ordinal categories (VLO, LOW, MED, HIG, VHI) to numeric values {0.1, 0.25, 0.5, 0.75, 0.9} with a minimum floor of 0.1 to avoid log(0) = -Inf destroying the geometric mean. Scenario projections apply multiplicative climate factors to baseline composite scores: baseline +5% by 2030, +12% by 2050; RCP 4.5 +8% by 2030, +18% by 2050; RCP 8.5 +12% by 2030, +28% by 2050.
+$$H = \frac{10}{9}\left[10 - \left(\prod_{i=1}^{5}\left(\frac{10 - h_i}{10}\cdot 9 + 1\right)\right)^{1/5}\right]$$
 
-The protection gap anchor of ~81% is derived from Swiss Re sigma 2023 Latin America and the Caribbean regional estimates. Projection multipliers for protection gap follow identical scenario logic: escalating gap as uninsured loss share grows under higher warming trajectories.
+**Flood** joins INFORM river flood and coastal flood with the same formula.
 
-## Sensitivity Analysis
+**Volcano.** The three ThinkHazard! classes are placed at the middle of three equal parts of the scale: low `r f1(10/6)`, medium 5.0, high `r f1(50/6)`. Where ThinkHazard! has no volcanic level and the database of the US National Centers for Environmental Information (NOAA NCEI) lists no volcano, the score is 0; the mud volcano that it lists for Trinidad does not count. Saint Vincent and the Grenadines has no ThinkHazard! level but one volcano. The ThinkHazard! rule (explosivity index 3 or 4 = medium) [@thinkhazard-methods] gives it the class medium, based on its largest recorded eruption (index `r at("VCT", "max_vei")`).
 
-Weight sensitivity was tested by varying each hazard dimension weight by ±20% in 500 bootstrap draws. Rank correlation between weighted and equal-weight composites exceeds 0.90 across all draws, confirming the composite structure is robust to plausible weight specification error.
+**Risk class.** Low from 2.2, Medium from 3.2, High from 5.1, Very High from 6.9, applied to the score rounded to one decimal, as in INFORM. Colombia (`r formatC(at("COL", "risk_baseline"), format = "f", digits = 3)`) lies just above the point where a score rounds up to High.
 
-## Limitations
+**Scenario.** $H_{2050} = H + (HA_{2050} - HA_{\text{baseline}})$, where $HA$ is the hazard and exposure score published by INFORM Climate Change with constant population.
 
-The published scores use World Bank figures downloaded in March 2026, and synthetic values for the INFORM Risk Index and ThinkHazard. The files `data/raw/wdi_lac.csv` and `data/processed/lac_master.csv` hold synthetic stand-ins for the World Bank figures, so rebuilding from them changes some results (6 of the 27 composite scores, for example). The ThinkHazard API returns a flat JSON array that structurally mismatches the expected `hazards` key — the synthetic path is the production baseline by design. Disaster losses are hand-typed estimates that have not been traced to EM-DAT, which requires registration. Haiti's figure of 316,000 deaths is the Haitian government's; CRED, which runs EM-DAT, listed 222,570. Mexico's 9,500 deaths are from 1985, before the period starts. Mangrove areas are also hand-typed and differ from the published Global Mangrove Watch v3.0 table (Guyana: 137,000 ha here, 28,859 ha published). Nature-based solutions feasibility is assessed using tabular proxies (mangrove area, forest cover trend) rather than spatial raster analysis, as the latter requires `rgee` authentication and Google Earth Engine credentials. Protection gap multiplier assumptions are scenario-specific constants anchored to Swiss Re sigma — they are not dynamically modelled from first principles.
+**Mangroves.** $0.7 \cdot 10\log_{10}(\text{ha in 2025})/6 + 0.3 \cdot T$, where $T$ runs from 0 (−50% since 2010) through 5 (no change) to 10 (+50%).
+
+**Tiers** of the other three indices divide the scale into equal thirds.
+
+## Sensitivity
+
+```{r}
+#| label: tbl-sensitivity
+#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline."
+sens |>
+  dplyr::transmute(
+    Test = test, Countries = countries, `Rank correlation` = formatC(spearman, format = "f", digits = 4),
+    `Top five kept` = top5_kept, `Ranked first` = scores$country[match(first, scores$iso3)],
+    `Class changes` = class_changes
+  ) |>
+  knitr::kable(align = "lrrrlr")
+```
+
+The ranking is stable. The classes are less so: leaving out volcanic hazard moves `r n_word(sens$class_changes[sens$test == "Volcanic hazard left out"])` countries to another class.
+
+## Limits
+
+- **Own choices.** The selection of five hazards, the way the scenario change is added, their equal weights, the volcanic scale, the 70/30 split for mangroves, the equal weights in the readiness indices and the limits of the financing rules are choices of this report.
+- **The indices are not independent.** INFORM's lack of coping capacity already contains the E-1 score, government effectiveness, internet users, mobile subscriptions and access to electricity. A link between risk and the two readiness indices is therefore partly built in.
+- **People, not assets.** INFORM scores count people exposed. They say nothing about the value of buildings or crops.
+- **Self-reported data.** Governments rate their own strategy in the E-1 score.
+- **Old values.** ThinkHazard! levels date from 2020 and insurance premiums from 2017 to 2020. The premium for Venezuela (2019) is 0.00 in the source.
+- **Not covered.** Other hazards, such as landslide, wildfire and extreme heat. Building standards, disaster losses, public debt and the insurance protection gap are left out because no source was found that covers these countries and allows its data to be republished.
 
 ## Credits
 
-The published scores use World Bank figures:
+This is independent work. None of the publishers named here has reviewed or endorsed it. The scores were calculated from their data and differ from the originals.
 
-- World Bank, World Development Indicators and Worldwide Governance Indicators, downloaded in March 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Losses per person, losses as a share of GDP and all scores were calculated from them.
+- INFORM Risk Index 2025, INFORM and European Commission, Joint Research Centre, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- S. Marzi, *Projected Effects of Climate Change on Humanitarian Crisis within INFORM framework*, Zenodo, 2024, [doi:10.5281/zenodo.14537485](https://doi.org/10.5281/zenodo.14537485), CC BY 4.0
+- ThinkHazard!, Global Facility for Disaster Reduction and Recovery (GFDRR), hazard levels under CC BY
+- NCEI/WDS Global Significant Volcanic Eruptions Database, NOAA National Centers for Environmental Information, [doi:10.7289/V5JW8BSH](https://doi.org/10.7289/V5JW8BSH)
+- Global Mangrove Watch v4.1.12, [Zenodo record 21346457](https://zenodo.org/records/21346457), CC BY 4.0
+- World Bank: World Development Indicators, Worldwide Governance Indicators and Global Financial Development Database, CC BY 4.0. The insurance premiums in the last one come from Swiss Re sigma reports
+- ILOSTAT, SDG indicator 1.3.1, International Labour Organization, CC BY 4.0
+- Country borders: Natural Earth, public domain
 
-The other inputs are synthetic or typed by hand. These sources shaped them, and their data files are not included:
+## References
 
-- EM-DAT project (2023), CRED / UCLouvain, Brussels, Belgium. www.emdat.be
-- Bunting, P. et al. (2022). Global Mangrove Extent Change 1996–2020: Global Mangrove Watch Version 3.0. *Remote Sensing* 14(15), 3657. https://doi.org/10.3390/rs14153657 (dataset licence: CC BY 4.0)
-- European Commission Joint Research Centre, INFORM Risk Index 2024
-- GFDRR, ThinkHazard!
-- Swiss Re Institute, sigma 1/2024 (regional protection gap)
+::: {#refs}
+:::

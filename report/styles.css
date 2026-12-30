@@ -15,6 +15,6 @@ h1, h2, h3      { color: var(--drm-primary); }
 a               { color: var(--drm-accent); }
 .callout        { border-left-color: var(--drm-accent) !important; }
 
-/* OJS table overrides */
-.observablehq table { font-size: 0.88rem; }
-.observablehq table thead th { background: var(--drm-primary); color: #fff; }
+/* Tables */
+.table { font-size: 0.88rem; }
+.table thead th { background: var(--drm-primary); color: #fff; }

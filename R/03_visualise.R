@@ -84,15 +84,9 @@ check_scenario <- function(scenario) {
 #' @return A ggplot2 object.
 plot_choropleth_drm <- function(scores_df, scenario = "baseline") {
   check_scenario(scenario)
-  risk_col  <- paste0("risk_", scenario)
   class_col <- paste0("risk_class_", scenario)
 
-  sel <- dplyr::transmute(
-    scores_df, iso3,
-    class = .data[[class_col]],
-    label = paste0(country, "\nRisk: ", fmt1(.data[[risk_col]]),
-                   ifelse(is.na(.data[[class_col]]), " (no projection)", paste0(" (", .data[[class_col]], ")")))
-  )
+  sel <- dplyr::transmute(scores_df, iso3, class = .data[[class_col]])
   map_data <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf") |>
     dplyr::filter(continent %in% c("South America", "North America")) |>
     dplyr::select(name, iso_a3, label_x, label_y) |>
@@ -102,11 +96,9 @@ plot_choropleth_drm <- function(scores_df, scenario = "baseline") {
     dplyr::filter(iso_a3 %in% c("ATG", "BRB", "GRD", "LCA", "VCT", "TTO"))
 
   ggplot2::ggplot(map_data) +
-    suppressWarnings(ggplot2::geom_sf(ggplot2::aes(fill = class, text = label),
-                                      colour = "white", linewidth = 0.2)) +
-    suppressWarnings(ggplot2::geom_point(
-      data = islands, ggplot2::aes(x = label_x, y = label_y, fill = class, text = label),
-      shape = 21, size = 3, colour = "white", stroke = 0.4, show.legend = FALSE)) +
+    ggplot2::geom_sf(ggplot2::aes(fill = class), colour = "white", linewidth = 0.2) +
+    ggplot2::geom_point(data = islands, ggplot2::aes(x = label_x, y = label_y, fill = class),
+                        shape = 21, size = 3, colour = "white", stroke = 0.4, show.legend = FALSE) +
     ggplot2::scale_fill_manual(
       values = RISK_CLASS_COLOURS, na.value = "#E3E3E3", name = "Risk class",
       breaks = intersect(names(RISK_CLASS_COLOURS), unique(as.character(sel$class)))
@@ -119,7 +111,9 @@ plot_choropleth_drm <- function(scores_df, scenario = "baseline") {
       axis.title       = ggplot2::element_blank()
     ) +
     ggplot2::labs(
-      title   = paste0("Multi-hazard risk class: ", SCENARIO_LABELS[[scenario]]),
+      title    = paste0("Multi-hazard risk class: ", SCENARIO_LABELS[[scenario]]),
+      subtitle = if (anyNA(sel$class)) paste("No projection published:", paste(
+        scores_df$country[is.na(sel$class)], collapse = ", ")) else NULL,
       caption = paste0(CAPTION_INFORM, ", INFORM Climate Change,\nThinkHazard!, NOAA NCEI. Boundaries: Natural Earth. Grey: not in the study")
     )
 }
@@ -151,7 +145,8 @@ plot_risk_matrix_drm <- function(scores_df) {
     ggplot2::geom_point(ggplot2::aes(fill = sub_region, shape = sub_region),
                         size = 3.4, colour = "white", stroke = 0.4) +
     ggrepel::geom_text_repel(ggplot2::aes(label = country), size = 3, colour = DRM_COLOURS$text,
-                             max.overlaps = Inf, seed = 1, segment.colour = "#B5BDC2", segment.size = 0.3) +
+                             max.overlaps = Inf, seed = 1, box.padding = 0.4, point.padding = 0.25,
+                             segment.colour = "#B5BDC2", segment.size = 0.3) +
     ggplot2::scale_fill_manual(values = REGION_COLOURS, name = "Region") +
     ggplot2::scale_shape_manual(values = REGION_SHAPES, name = "Region") +
     ggplot2::scale_x_continuous(limits = c(1.5, 8), breaks = 2:8) +
@@ -200,7 +195,7 @@ plot_radar_drm <- function(scores_df, countries = NULL) {
   skipped <- unique(as.character(long$country[is.na(long$value)]))
   long <- dplyr::filter(long, !is.na(value))
 
-  note <- "Centre = 0, outer ring = 10. Further out is worse on every axis"
+  note <- "Rings at 2.5, 5, 7.5 and 10. Further out is worse on every axis"
   if (length(skipped) > 0) {
     note <- paste0(note, ". No early-warning value (no E-1 score): ", paste(skipped, collapse = ", "))
   }
@@ -238,9 +233,7 @@ plot_hazard_heatmap_drm <- function(scores_df) {
     dplyr::mutate(hazard = factor(HAZARD_AXIS[hazard], levels = HAZARD_AXIS))
 
   ggplot2::ggplot(long, ggplot2::aes(x = hazard, y = country, fill = score)) +
-    suppressWarnings(ggplot2::geom_tile(
-      ggplot2::aes(text = paste0(country, "\n", gsub("\n", " ", hazard), ": ", fmt1(score))),
-      colour = DRM_COLOURS$background, linewidth = 0.8)) +
+    ggplot2::geom_tile(colour = DRM_COLOURS$background, linewidth = 0.8) +
     ggplot2::geom_text(ggplot2::aes(label = fmt1(score), colour = score > 4.5), size = 3, show.legend = FALSE) +
     ggplot2::scale_fill_gradient(low = "#EAF1F5", high = DRM_COLOURS$primary, limits = c(0, 10),
                                  name = "Score (0 to 10)") +
@@ -278,11 +271,8 @@ plot_ews_dumbbell_drm <- function(scores_df) {
       data = dplyr::filter(df, !is.na(ews_strategy)),
       ggplot2::aes(x = ews_strategy, xend = ews_reach, y = country, yend = country),
       colour = "#B5BDC2", linewidth = 1) +
-    suppressWarnings(ggplot2::geom_point(
-      data = dplyr::filter(points, !is.na(score)),
-      ggplot2::aes(x = score, y = country, colour = part, shape = part,
-                   text = paste0(country, "\n", part, ": ", fmt1(score))),
-      size = 3)) +
+    ggplot2::geom_point(data = dplyr::filter(points, !is.na(score)),
+                        ggplot2::aes(x = score, y = country, colour = part, shape = part), size = 3) +
     ggplot2::geom_label(data = dplyr::filter(df, is.na(ews_strategy)),
                         ggplot2::aes(x = 0, y = country, label = "no E-1 score"),
                         size = 2.9, hjust = 0, colour = "#5B656C", fill = DRM_COLOURS$background,
@@ -323,11 +313,8 @@ plot_scenario_change_drm <- function(scores_df) {
       ggplot2::aes(x = risk_baseline, xend = pmax(risk_rcp85_2050, risk_rcp45_2050),
                    y = country, yend = country),
       colour = "#B5BDC2", linewidth = 1) +
-    suppressWarnings(ggplot2::geom_point(
-      data = points,
-      ggplot2::aes(x = risk, y = country, colour = scenario, shape = scenario,
-                   text = paste0(country, "\n", scenario, ": ", formatC(risk, format = "f", digits = 2))),
-      size = 2.6)) +
+    ggplot2::geom_point(data = points, ggplot2::aes(x = risk, y = country, colour = scenario, shape = scenario),
+                        size = 2.6) +
     ggplot2::geom_label(data = dplyr::filter(df, is.na(risk_rcp85_2050)),
                         ggplot2::aes(x = 3.3, y = country, label = "no projection published"),
                         size = 2.9, hjust = 0, colour = "#5B656C", fill = DRM_COLOURS$background,
@@ -359,7 +346,8 @@ plot_insurance_drm <- function(scores_df) {
   ggplot2::ggplot(df, ggplot2::aes(x = risk_baseline, y = nonlife_premium_pct_gdp)) +
     ggplot2::geom_point(ggplot2::aes(fill = pool, shape = pool), size = 3.4, colour = DRM_COLOURS$primary) +
     ggrepel::geom_text_repel(ggplot2::aes(label = country), size = 3, colour = DRM_COLOURS$text,
-                             max.overlaps = Inf, seed = 1, segment.colour = "#B5BDC2", segment.size = 0.3) +
+                             max.overlaps = Inf, seed = 1, box.padding = 0.4, point.padding = 0.25,
+                             segment.colour = "#B5BDC2", segment.size = 0.3) +
     ggplot2::scale_fill_manual(values = c("CCRIF SPC member" = DRM_COLOURS$primary, "Not a member" = "white"), name = NULL) +
     ggplot2::scale_shape_manual(values = c("CCRIF SPC member" = 21, "Not a member" = 21), name = NULL) +
     ggplot2::scale_x_continuous(limits = c(2, 7.2), breaks = 2:7) +
@@ -396,8 +384,7 @@ plot_nbs_drm <- function(scores_df) {
   ggplot2::ggplot(df, ggplot2::aes(x = mangrove_ha_2025, y = country)) +
     ggplot2::geom_segment(ggplot2::aes(x = 10, xend = mangrove_ha_2025, yend = country),
                           colour = "#C9D3D9", linewidth = 0.7) +
-    suppressWarnings(ggplot2::geom_point(
-      ggplot2::aes(colour = change, shape = change, text = paste0(country, "\n", label)), size = 3)) +
+    ggplot2::geom_point(ggplot2::aes(colour = change, shape = change), size = 3) +
     ggplot2::geom_text(ggplot2::aes(x = mangrove_ha_2025 * 1.45, label = label), size = 2.9, hjust = 0,
                        colour = DRM_COLOURS$text) +
     ggplot2::scale_x_log10(limits = c(10, 3e7), breaks = 10^(1:6), labels = scales::comma) +

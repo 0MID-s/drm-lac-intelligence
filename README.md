@@ -1,138 +1,115 @@
 # DRM Risk Intelligence Platform — LAC Region
 
-An independent multi-hazard disaster risk management intelligence assessment covering 27 Latin America and Caribbean countries. Produced to IDB/GFDRR deliverable standards, this platform implements the Hazard-Exposure-Vulnerability (HEV) framework with climate scenario projections under baseline, RCP4.5, and RCP8.5 pathways across 2024, 2030, and 2050 time horizons.
+A disaster risk management (DRM) comparison of 27 countries in Latin America and the Caribbean. It covers five hazards (tropical cyclone, flood, earthquake, volcano and drought), today and around 2050 under RCP4.5 and RCP8.5.
 
-> **Data note:** this project shows a method. The World Bank figures in the published scores are real. The INFORM and ThinkHazard values are synthetic, and the disaster losses and mangrove areas were typed by hand, so the scores and rankings are not findings about real countries.
+All inputs are published data. They are fetched by code, stored in `data/raw/` and listed with edition, licence and checksum in [`data/raw/SOURCES.csv`](data/raw/SOURCES.csv). A gap in a source stays a gap.
 
-The platform produces:
-- A parameterised Quarto intelligence report (self-contained HTML, no server required)
-- A Shiny dashboard with linked choropleth → risk matrix → radar views and scenario/year controls
-- A Recovery Readiness Index — an original composite indicator built from proxies for insurance penetration, fiscal space, social protection and DRM legal framework
-- Protection gap estimates set to match a Swiss Re sigma regional figure (~81% for LAC)
-- A Sendai Framework scorecard with estimated statuses for Targets E and G
+**Read the report:** download [`report/drm_intelligence_report.html`](report/drm_intelligence_report.html) and open it in a browser. It is one file and works offline.
 
----
+## Four indices
 
-## Methods & Approach
+| Index | What it measures | Countries |
+|---|---|---|
+| Multi-hazard risk | Hazard and exposure × vulnerability × lack of coping capacity, with the INFORM formula and classes | 27 (26 for 2050) |
+| Early-warning enablers | Two conditions only: the Sendai Framework Monitor score E-1 for the national strategy, and how many people can be reached by phone, internet and electricity | 20 |
+| Recovery readiness | Non-life insurance premiums, social protection coverage and government effectiveness | 27 |
+| Mangrove feasibility | Area and trend of existing mangroves, as one nature-based solution (NbS) for coasts | 24 |
 
-- Constructed a geometric mean multi-hazard composite index across five hazard types (tropical cyclone, riverine flood, seismic, volcanic, drought/ENSO) with percentile normalisation and sensitivity analysis (rank correlation > 0.90 across ±20% weight variation)
-- Implemented exposure scoring from GDP, total population and disaster losses as a share of GDP (an infrastructure proxy)
-- Built a vulnerability module using life expectancy (an HDI proxy), World Governance Indicators, and adaptive capacity — calibrated against Caribbean SIDS reliability thresholds
-- Developed an EWS readiness gap scoring framework across four Sendai Target G dimensions (monitoring, warning dissemination, community preparedness, institutional coordination) with priority investment tier classification
-- Screened NbS feasibility using estimated mangrove cover per km of coastline and drought proxies; flagged structural complements for highest-gap countries
-- Estimated structural risk reduction investment gaps from estimated disaster losses and World Bank CDRP damage ratios
-- Designed and implemented the Recovery Readiness Index — original composite of four proxies built from risk, governance and loss values
-- Set the LAC regional protection gap to a Swiss Re sigma figure (~81%) and connected parametric insurance instruments (CCRIF, cat bonds) to DRM investment narrative, linking insurance risk transfer to development finance
-- Produced a qualitative Sendai scorecard for Targets E and G, estimated from governance and risk scores (not UNDRR Sendai Monitor data)
-- Rendered publication-quality parameterised Quarto report (embed-resources: true) with 8 ggplot2 visualisations using custom DRM theme; OJS interactive explorer embedded
-- Engineered an R pipeline with a renv lockfile; all fetch scripts implement synthetic fallback paths; complete provenance schema with reliability flags per source
+Simple rules link the indices to three financing instruments: contingent credit, parametric insurance and technical assistance. The indices are linked to the Sendai Framework by theme. They are not official Sendai scores, except for the E-1 score that one of them contains.
 
----
+## Main results
 
-## Rendering
+| Country | Risk today | RCP4.5, 2050 | RCP8.5, 2050 | Class today |
+|---|---|---|---|---|
+| Haiti | 6.68 | 6.79 | 6.82 | High |
+| Honduras | 5.95 | 6.04 | 6.07 | High |
+| Guatemala | 5.90 | 5.99 | 5.99 | High |
+| Nicaragua | 5.47 | 5.67 | 5.70 | High |
+| Venezuela | 5.42 | 5.56 | 5.59 | High |
 
-Requires: R ≥ 4.3, Quarto CLI ≥ 1.4, renv.
+- Nine countries are in the class High; none is in the class Very High.
+- Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the published ranking stays at 0.98 or higher.
+- The projected change to 2050 moves one country to another class: Suriname, from Low to Medium.
+- Seven countries have no E-1 score. Three of them (Honduras, Nicaragua and Venezuela) are in the class High.
 
-**Install dependencies (first time):**
+## What the scores cannot say
+
+- They are screening scores for comparing countries. They do not forecast losses or describe places within a country.
+- The change to 2050 covers flood, drought, malaria and dengue with population held constant. It does **not** cover cyclone wind. It is zero for four small islands that the climate models do not resolve. Antigua and Barbuda has no projection.
+- The indices overlap: INFORM's lack of coping capacity already contains the E-1 score, government effectiveness and the communication indicators.
+- The five hazards, their equal weights, the scale for volcanic hazard and the limits of the financing rules are choices made in this project. The report tests the main ones.
+- There are no figures for disaster losses, building standards or the insurance protection gap, because no source was found that covers these countries and allows its data to be republished.
+
+## Run it
+
+You need R, Quarto and `renv`. Tested with R 4.5.3 and Quarto 1.8.25. Run everything from the project root.
+
 ```r
-renv::restore()
+renv::restore()                                    # once
 ```
 
-**Render default scenario (baseline 2024):**
 ```bash
-quarto render report/drm_intelligence_report.qmd
+Rscript R/01_fetch.R                               # checks that the raw files are complete
+Rscript R/02_validate.R                            # validates them and writes lac_master.csv
+Rscript R/03_score.R                               # writes all scores and the sensitivity table
+quarto render report/drm_intelligence_report.qmd   # writes the HTML report
 ```
 
-**Render specific scenario:**
-```bash
-quarto render report/drm_intelligence_report.qmd -P scenario:RCP4.5 -P year:2050
-```
+For another scenario, add `-P scenario:rcp45_2050` or `-P scenario:rcp85_2050` to the last command. This overwrites the HTML file.
 
-Valid scenario values: `baseline`, `RCP4.5`, `RCP8.5`
-Valid year values: `2024`, `2030`, `2050`
+`Rscript R/01_fetch.R --refresh` downloads all sources again. It needs the package `readxl`, which is not in `renv.lock`. It stops if a download fails or if a fixed edition has changed.
 
-Always render from the project root directory. Do not `cd report/` before rendering.
-
-**Run the interactive dashboard:**
 ```r
-shiny::runApp("dashboard")
+shiny::runApp("dashboard")                         # map, risk matrix and country profiles
+source("shared/tests/run_tests.R")                 # tests of data, scores, charts and report
+testthat::test_dir("dashboard/tests/testthat")     # tests of the dashboard
 ```
 
-**Run the test suite:**
-```r
-source("shared/tests/run_tests.R")
-testthat::test_dir("dashboard/tests/testthat")
-```
+## Data sources
 
----
+Retrieved on 30 December 2026.
 
-## Data Sources
+| Source | Used for | Licence |
+|---|---|---|
+| INFORM Risk Index 2025, v0.7.0 | Cyclone, flood, earthquake and drought scores, vulnerability, coping capacity, E-1 score | CC BY 4.0 |
+| INFORM Climate Change (Marzi, 2024), European Commission Joint Research Centre | Change in hazard and exposure around 2050 under RCP4.5 and RCP8.5 | CC BY 4.0 |
+| ThinkHazard! version 2, GFDRR | Volcanic hazard class | CC BY |
+| NOAA NCEI volcano databases | Volcanoes and largest eruption, where ThinkHazard! has no volcanic class | US government data |
+| Global Mangrove Watch v4.1.12 | Mangrove area in 1996, 2010, 2020 and 2025 | CC BY 4.0 |
+| World Bank: WDI, WGI and Global Financial Development Database | Communication, electricity, government effectiveness, insurance premiums | CC BY 4.0 |
+| ILO, SDG indicator 1.3.1 | Social protection coverage | CC BY 4.0 |
+| UN M49 and CCRIF SPC member list | Regions, small island states, membership | Facts only |
 
-| Source | Indicator | Coverage | Data used here |
-|--------|-----------|----------|-------------|
-| INFORM Risk Index (2024) | Composite humanitarian risk | 27 LAC countries | Synthetic values |
-| World Bank WDI and WGI | GDP, population, life expectancy, governance | 27 LAC countries | Real values in the published scores (2024 for GDP and population, 2023 for the rest) |
-| EM-DAT | Disaster losses | 27 LAC countries | Hand-typed estimates, not traced to EM-DAT |
-| ThinkHazard (GFDRR) | Hazard level per country/type | 27 LAC countries | Synthetic values |
-| Global Mangrove Watch | Mangrove area by country | 27 LAC countries | Hand-typed estimates; they differ from the published v3.0 table |
-| Swiss Re sigma (2023) | LAC protection gap regional estimate | Regional aggregate | One cited figure (~81%) |
-| UNDRR Sendai Monitor | Targets E & G status | 27 LAC countries | Not used; statuses are estimated from governance and risk scores |
-
----
-
-## Project Structure
+## Project structure
 
 ```
 R/
-├── 01_fetch.R           # Data ingestion (all sources with synthetic fallback)
-├── 02_validate.R        # Data validation and lac_master.csv join
-├── 03_score.R           # All 6 scoring modules + final assembly
-└── 03_visualise.R       # 8 chart functions (ggplot2, theme_drm)
+├── 01_fetch.R           # Checks the raw files; --refresh downloads them again
+├── 02_validate.R        # Validates the raw files and joins them to lac_master.csv
+├── 03_score.R           # Four indices, scenarios, financing rules, sensitivity
+└── 03_visualise.R       # Eight charts (ggplot2)
 
 data/
-├── raw/                 # One CSV per source with provenance columns
-└── processed/           # lac_master.csv, country_scores.csv, scores_intermediate.csv
+├── raw/                 # One CSV per source, and SOURCES.csv
+└── processed/           # lac_master.csv, scores_intermediate.csv, country_scores.csv, sensitivity.csv
 
-report/
-├── drm_intelligence_report.qmd  # Parameterised Quarto report
-└── styles.css                   # Custom IDB-style CSS
-
-dashboard/
-├── app.R                # Shiny app (leaflet choropleth, risk matrix, radar)
-├── data/                # Self-contained data copy for shinyapps.io bundling
-└── tests/               # testthat tests for data load, charts, deploy readiness
-
-shared/
-├── R/                   # Shared utilities (utils.R, viz_utils.R, hazard_utils.R, ...)
-└── tests/               # testthat unit tests for all modules
-
-renv.lock                # Reproducibility lockfile (all package versions pinned)
+report/                  # Quarto source, references, styles and the rendered HTML
+dashboard/               # Shiny app with its own copy of the scores, and its tests
+shared/                  # Helper functions and tests
+renv.lock                # Package versions
 ```
 
----
+## Credits and licence
 
-## Methodology Note
+This is independent work. None of the publishers named here has reviewed or endorsed it. The scores were calculated from their data and differ from the originals. Full references are at the end of the report.
 
-All composite indices use geometric mean aggregation to prevent high-hazard countries from being masked by low scores in other dimensions. Scores are normalised using percentile ranking (not min-max) to prevent outlier compression. Climate scenario projections apply scenario-specific multipliers to 2024 baseline values; multiplier assumptions are fully documented in the report's Methodology Appendix.
-
-This is a static snapshot — not a live data pipeline. The synthetic fallback design is intentional: it lets the pipeline run offline and makes the methodology transparent.
-
-`data/raw/wdi_lac.csv` and `data/processed/lac_master.csv` hold synthetic stand-ins for the World Bank figures. Rebuilding from them changes some results: 6 of the 27 composite scores, for example.
-
----
-
-## Credits and Licence
-
-The published scores use World Bank figures:
-
-- World Bank, World Development Indicators and Worldwide Governance Indicators, downloaded in March 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Losses per person, losses as a share of GDP and all scores were calculated from them.
-
-The other inputs are synthetic or typed by hand. These sources shaped them, and their data files are not included:
-
-- EM-DAT project (2023), CRED / UCLouvain, Brussels, Belgium. www.emdat.be
-- Bunting, P. et al. (2022). Global Mangrove Extent Change 1996–2020: Global Mangrove Watch Version 3.0. *Remote Sensing* 14(15), 3657. https://doi.org/10.3390/rs14153657 (dataset licence: CC BY 4.0)
-- European Commission Joint Research Centre, INFORM Risk Index 2024
-- GFDRR, ThinkHazard!
-- Swiss Re Institute, sigma 1/2024 (regional protection gap)
+- INFORM Risk Index 2025, INFORM and European Commission, Joint Research Centre, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- S. Marzi, *Projected Effects of Climate Change on Humanitarian Crisis within INFORM framework*, 2024, [doi:10.5281/zenodo.14537485](https://doi.org/10.5281/zenodo.14537485), CC BY 4.0
+- ThinkHazard!, Global Facility for Disaster Reduction and Recovery, hazard levels under CC BY
+- NCEI/WDS Global Significant Volcanic Eruptions Database, NOAA, [doi:10.7289/V5JW8BSH](https://doi.org/10.7289/V5JW8BSH)
+- Global Mangrove Watch v4.1.12, [Zenodo record 21346457](https://zenodo.org/records/21346457), CC BY 4.0
+- World Bank, World Development Indicators, Worldwide Governance Indicators and Global Financial Development Database, CC BY 4.0
+- International Labour Organization, ILOSTAT, SDG indicator 1.3.1, CC BY 4.0
+- Natural Earth, country borders, public domain
 
 The [MIT licence](LICENSE) covers the code in this repository. It does not cover data or publications by others.

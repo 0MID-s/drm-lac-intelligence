@@ -8,7 +8,6 @@
 # Quarto build artefacts
 /.quarto/
 **/*.quarto_ipynb
-report/*.html
 report/*_files/
 
 # Shiny deployment credentials/metadata
