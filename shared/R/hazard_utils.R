@@ -160,3 +160,33 @@ geo_mean_weighted <- function(df, cols, weights) {
   w_aligned   <- weights[cols]
   drop(log_mat %*% w_aligned) |> exp()
 }
+
+# ---------------------------------------------------------------------------
+# inverted_geo_mean
+# ---------------------------------------------------------------------------
+
+#' Inverted geometric mean used by the INFORM Risk Index for hazard scores
+#'
+#' Formula in the INFORM 2025 workbook (sheet "Hazard & Exposure"):
+#' (10 - GEOMEAN((10 - x) / 10 * 9 + 1)) / 9 * 10. One very high score lifts the
+#' result, whereas a plain geometric mean is pulled down by one low score.
+#'
+#' @param df      Data frame with one row per country.
+#' @param cols    Character vector of column names (scores from 0 to 10, 10 = worst).
+#' @param weights Named numeric vector; names must match \code{cols}. Equal if NULL.
+#' @return Numeric vector of length \code{nrow(df)}, scale 0 to 10.
+inverted_geo_mean <- function(df, cols, weights = NULL) {
+  if (!all(cols %in% names(df))) {
+    stop("inverted_geo_mean: cols not found in df: ",
+         paste(setdiff(cols, names(df)), collapse = ", "))
+  }
+  if (is.null(weights)) weights <- stats::setNames(rep(1, length(cols)), cols)
+  if (!setequal(names(weights), cols)) {
+    stop("inverted_geo_mean: weight names must match cols exactly")
+  }
+  x <- as.matrix(df[, cols, drop = FALSE])
+  if (any(x < 0 | x > 10, na.rm = TRUE)) stop("inverted_geo_mean: scores must lie between 0 and 10")
+  w <- weights[cols] / sum(weights)
+  geo <- exp(drop(log((10 - x) / 10 * 9 + 1) %*% w))
+  unname((10 - geo) / 9 * 10)
+}

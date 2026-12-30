@@ -1,0 +1,6 @@
+kind,test,spearman,top5_kept,first,class_changes
+weights,"Hazard weights +/- 20%, 1000 draws (lowest value)",0.9841,4,HTI,2
+alternative,Volcanic hazard left out,0.9676,5,HTI,6
+alternative,"Volcanic classes scored 3.3, 6.7 and 10",0.989,4,HTI,0
+alternative,Flood = higher of river and coastal flood,0.989,5,HTI,1
+alternative,Arithmetic mean of the five hazards,0.9884,5,HTI,4

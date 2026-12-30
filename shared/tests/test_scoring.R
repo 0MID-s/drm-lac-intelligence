@@ -1,280 +1,151 @@
 library(testthat)
 library(here)
 here::i_am("drm-lac-intelligence.Rproj")
-# Source only what scoring tests need — avoids pulling in viz dependencies (ggplot2)
-# that are not yet installed. Full source(utils.R) is used by non-test scripts.
-source(here::here("shared/R/hazard_utils.R"))
-# 03_score.R: stub in Wave 0 (no scoring functions yet); defines functions after Wave 1+
-# Wrap in tryCatch so the test file loads cleanly even while 03_score.R sources utils.R
-tryCatch(
-  source(here::here("R/03_score.R")),
-  error = function(e) message("03_score.R source warning (expected in Wave 0): ", conditionMessage(e))
-)
+suppressMessages(source(here::here("R/03_score.R")))
+
+master         <- readr::read_csv(here::here("data/processed/lac_master.csv"), show_col_types = FALSE, na = "")
+inform_raw     <- readr::read_csv(here::here("data/raw/inform_lac.csv"), show_col_types = FALSE, na = "")
+scores_int     <- readr::read_csv(here::here("data/processed/scores_intermediate.csv"), show_col_types = FALSE, na = "")
+country_scores <- readr::read_csv(here::here("data/processed/country_scores.csv"), show_col_types = FALSE, na = "")
+sens           <- readr::read_csv(here::here("data/processed/sensitivity.csv"), show_col_types = FALSE, na = "")
+scored         <- score_all(master)
+at <- function(df, iso, col) df[[col]][df$iso3 == iso]
 
 # ---------------------------------------------------------------------------
-# Test fixtures — load data files with graceful fallback for Wave 0 state
+# HAZ: the aggregation and the risk formula are those of INFORM
 # ---------------------------------------------------------------------------
-scores_int_path     <- here::here("data/processed/scores_intermediate.csv")
-country_scores_path <- here::here("data/processed/country_scores.csv")
-
-lac <- readr::read_csv(here::here("data/processed/lac_master.csv"), show_col_types = FALSE)
-
-# scores_intermediate.csv does not exist yet in Wave 0 — use empty tibble so
-# that all column-presence and range assertions fail (RED) without a parse error.
-scores_int <- if (file.exists(scores_int_path)) {
-  readr::read_csv(scores_int_path, show_col_types = FALSE)
-} else {
-  tibble::tibble()  # empty placeholder — all column-presence tests will fail (RED)
-}
-
-country_scores <- readr::read_csv(country_scores_path, show_col_types = FALSE)
-
-# ---------------------------------------------------------------------------
-# HAZ-01: hazard_composite column present in scores_intermediate, values in [0,1]
-# ---------------------------------------------------------------------------
-test_that("HAZ-01: hazard_composite column present in scores_intermediate, values in [0,1]", {
-  expect_true("hazard_composite" %in% names(scores_int))
-  expect_true(all(scores_int$hazard_composite >= 0 & scores_int$hazard_composite <= 1, na.rm = TRUE))
+test_that("HAZ-01: inverted_geo_mean() reproduces INFORM's published natural hazard score for all 27 countries", {
+  cols <- c("hz_earthquake", "hz_river_flood", "hz_tsunami", "hz_tropical_cyclone",
+            "hz_coastal_flood", "hz_drought", "hz_epidemic")
+  expect_equal(round(inverted_geo_mean(inform_raw, cols), 1), inform_raw$inform_natural)
 })
 
-# ---------------------------------------------------------------------------
-# HAZ-02: geometric mean validation — Haiti >= 0.85, Guatemala >= 0.80
-# ---------------------------------------------------------------------------
-test_that("HAZ-02: Haiti hazard_composite >= 0.85 and Guatemala >= 0.80 (geometric mean validation)", {
-  haiti     <- scores_int$hazard_composite[scores_int$iso3 == "HTI"]
-  guatemala <- scores_int$hazard_composite[scores_int$iso3 == "GTM"]
-  expect_true(length(haiti) == 1L && haiti >= 0.85)
-  expect_true(length(guatemala) == 1L && guatemala >= 0.80)
+test_that("HAZ-01: risk formula and class limits reproduce INFORM's published risk and class", {
+  r <- risk_formula(inform_raw$inform_hazard_exposure, inform_raw$vulnerability, inform_raw$lack_coping_capacity)
+  expect_equal(round(r, 1), inform_raw$inform_risk)
+  expect_identical(as.character(risk_class(inform_raw$inform_risk)), inform_raw$inform_risk_class)
 })
 
-# ---------------------------------------------------------------------------
-# HAZ-02b: Dominican Republic in moderate band; Colombia in high band
-# DOM: Caribbean island hazard (FL+CY dominant) — moderate vs Central American countries
-# COL: rich multi-hazard profile (EQ+FL+CY+VO+LS) — ranks 4th highest in dataset
-# ---------------------------------------------------------------------------
-test_that("HAZ-02b: Dominican Republic in moderate band [0.45, 0.70]; Colombia in high band [0.80, 1.0]", {
-  dom <- scores_int$hazard_composite[scores_int$iso3 == "DOM"]
-  col <- scores_int$hazard_composite[scores_int$iso3 == "COL"]
-  expect_true(length(dom) == 1L && dom >= 0.45 && dom <= 0.70,
-              info = paste("DOM hazard_composite =", round(dom, 3), "(expected [0.45, 0.70])"))
-  expect_true(length(col) == 1L && col >= 0.80 && col <= 1.00,
-              info = paste("COL hazard_composite =", round(col, 3), "(expected [0.80, 1.00])"))
-})
-
-# ---------------------------------------------------------------------------
-# HAZ-03: sensitivity_test() returns TRUE (min Spearman rho >= 0.90)
-# ---------------------------------------------------------------------------
-test_that("HAZ-03: sensitivity_test() returns TRUE (min Spearman rho >= 0.90)", {
-  skip_if_not(exists("sensitivity_test"), "sensitivity_test() not yet defined (Wave 0 stub)")
-  set.seed(42)
-  result <- sensitivity_test(scores_int)
-  expect_true(isTRUE(result))
-})
-
-# ---------------------------------------------------------------------------
-# HAZ-04: scores_intermediate has 27 rows and correct sub_region labels
-# ---------------------------------------------------------------------------
-test_that("HAZ-04: scores_intermediate has 27 rows and correct sub_region labels", {
-  expect_equal(nrow(scores_int), 27L)
-  valid_regions <- c("South America", "Central America", "Caribbean SIDS", "Mexico")
-  expect_true(all(scores_int$sub_region %in% valid_regions))
-})
-
-# ---------------------------------------------------------------------------
-# EXP-01: exposure_score column present, no NA values
-# ---------------------------------------------------------------------------
-test_that("EXP-01: exposure_score column present, no NA values", {
-  expect_true("exposure_score" %in% names(scores_int))
-  expect_false(any(is.na(scores_int$exposure_score)))
-})
-
-# ---------------------------------------------------------------------------
-# EXP-02: vulnerability_score column present, no NA values
-# ---------------------------------------------------------------------------
-test_that("EXP-02: vulnerability_score column present, no NA values", {
-  expect_true("vulnerability_score" %in% names(scores_int))
-  expect_false(any(is.na(scores_int$vulnerability_score)))
-})
-
-# ---------------------------------------------------------------------------
-# EXP-03: country_scores.csv has exactly 12 columns and no NA in composite cols
-# ---------------------------------------------------------------------------
-test_that("EXP-03: country_scores.csv has exactly 12 columns and no NA in composite columns", {
-  expect_equal(ncol(country_scores), 12L)
-  composite_cols <- grep("^composite_", names(country_scores), value = TRUE)
-  expect_equal(length(composite_cols), 9L)
-  for (col in composite_cols) {
-    expect_false(any(is.na(country_scores[[col]])), info = paste("NA found in", col))
+test_that("HAZ-02: five hazards, all scores between 0 and 10, no gaps", {
+  expect_setequal(HAZARD_COLS, c("hz_tropical_cyclone", "hz_flood", "hz_earthquake", "hz_volcano", "hz_drought"))
+  for (col in c(HAZARD_COLS, "hazard_exposure_score")) {
+    expect_false(anyNA(scores_int[[col]]), info = col)
+    expect_true(all(scores_int[[col]] >= 0 & scores_int[[col]] <= 10), info = col)
   }
 })
 
-# ---------------------------------------------------------------------------
-# EWS-01: ews_readiness_score present and in [0, 1]
-# ---------------------------------------------------------------------------
-test_that("EWS-01: ews_readiness_score present and in [0, 1]", {
-  expect_true("ews_readiness_score" %in% names(scores_int))
-  expect_true(all(scores_int$ews_readiness_score >= 0 & scores_int$ews_readiness_score <= 1, na.rm = TRUE))
+test_that("HAZ-02: one high hazard raises the combined score more than a plain mean would", {
+  one_high <- data.frame(a = 9, b = 1, c = 1)
+  expect_gt(inverted_geo_mean(one_high, c("a", "b", "c")), mean(c(9, 1, 1)))
+  expect_error(inverted_geo_mean(data.frame(a = 11), "a"), "between 0 and 10")
+})
+
+test_that("HAZ-03: volcanic class follows ThinkHazard!, then its published VEI rule, then none", {
+  expect_identical(volcano_class(c("HIG", "no-data", "no-data", "no-data", "no-data"),
+                                 c(9, 0, 1, 1, 1), c(2, NA, 4, 6, 1)),
+                   c("HIG", "none", "MED", "HIG", "LOW"))
+  expect_identical(at(scored, "VCT", "volcano_class"), "MED")  # La Soufriere, VEI 4
+  expect_identical(at(scored, "BRB", "volcano_class"), "none")
+  expect_identical(at(scored, "TTO", "volcano_class"), "none") # mud volcano only
 })
 
 # ---------------------------------------------------------------------------
-# EWS-02: ews_gap_tier values are one of four canonical strings
+# SCEN: scenarios
 # ---------------------------------------------------------------------------
-test_that("EWS-02: ews_gap_tier values are one of four canonical strings", {
-  expect_true("ews_gap_tier" %in% names(scores_int))
-  valid_tiers <- c("Critical", "High", "Moderate", "Low")
-  expect_true(all(scores_int$ews_gap_tier %in% valid_tiers))
+test_that("SCEN-01: scenarios exist for 2050 only; nothing is interpolated for 2030", {
+  risk_cols <- grep("^risk_(baseline|rcp)", names(scores_int), value = TRUE)
+  expect_setequal(risk_cols, c("risk_baseline", "risk_rcp45_2050", "risk_rcp85_2050"))
+})
+
+test_that("SCEN-02: the scenario change equals the published change in hazard and exposure", {
+  he85 <- scored$risk_rcp85_2050^3 / (scored$vulnerability * scored$lack_coping_capacity)
+  expect_equal(he85 - scored$hazard_exposure_score, scored$ha_change_rcp85_2050)
+  he45 <- scored$risk_rcp45_2050^3 / (scored$vulnerability * scored$lack_coping_capacity)
+  expect_equal(he45 - scored$hazard_exposure_score, scored$ha_change_rcp45_2050)
+})
+
+test_that("SCEN-03: a country without projections has no scenario value", {
+  expect_identical(scores_int$iso3[is.na(scores_int$risk_rcp85_2050)], "ATG")
+  expect_identical(scores_int$iso3[is.na(scores_int$risk_rcp45_2050)], "ATG")
 })
 
 # ---------------------------------------------------------------------------
-# NBS-01: nbs_feasibility_score present; Brazil ranks highest (largest mangrove area)
+# SENS: sensitivity
 # ---------------------------------------------------------------------------
-test_that("NBS-01: nbs_feasibility_score present; Brazil ranks highest (largest mangrove area)", {
-  expect_true("nbs_feasibility_score" %in% names(scores_int))
-  brazil_score <- scores_int$nbs_feasibility_score[scores_int$iso3 == "BRA"]
-  expect_equal(which.max(scores_int$nbs_feasibility_score), which(scores_int$iso3 == "BRA"))
+test_that("SENS-01: sensitivity_test() reports the committed values and is reproducible", {
+  again <- round_scores(sensitivity_test(scored))
+  expect_equal(as.data.frame(again), as.data.frame(sens))
+  expect_true(all(sens$spearman > 0.90 & sens$spearman <= 1))
 })
 
 # ---------------------------------------------------------------------------
-# NBS-02: nbs_drought_potential column present, no NA
+# EWS / NBS / REC
 # ---------------------------------------------------------------------------
-test_that("NBS-02: nbs_drought_potential column present, no NA", {
-  expect_true("nbs_drought_potential" %in% names(scores_int))
-  expect_false(any(is.na(scores_int$nbs_drought_potential)))
+test_that("EWS-01: early-warning enablers are scored only where an E-1 score exists", {
+  expect_identical(is.na(scores_int$ews_enablers_score), is.na(scores_int$sendai_e1_score))
+  expect_equal(sum(!is.na(scores_int$ews_enablers_score)), 20)
+  hti <- (10 * 0.5 + (47.9 + 65 + 53.9) / 30) / 2
+  expect_equal(at(scored, "HTI", "ews_enablers_score"), hti, tolerance = 0.01)
+})
+
+test_that("NBS-01: countries without mapped mangroves get no score", {
+  none <- scores_int$iso3[is.na(scores_int$nbs_mangrove_score)]
+  expect_setequal(none, c("ARG", "BOL", "CHL"))
+  expect_true(all(scores_int$nbs_tier[scores_int$iso3 %in% none] == "No mapped mangroves"))
+})
+
+test_that("NBS-02: a change inside the 95% intervals does not move the score", {
+  bra <- scored[scored$iso3 == "BRA", ]
+  expect_false(bra$mangrove_change_significant)
+  expect_equal(bra$nbs_mangrove_score, 0.7 * 10 + 0.3 * 5)
+  sur <- scored[scored$iso3 == "SUR", ]
+  expect_true(sur$mangrove_change_significant)
+  expect_lt(sur$nbs_mangrove_score, 0.7 * 10 * log10(sur$mangrove_ha_2025) / 6 + 0.3 * 5)
+})
+
+test_that("REC-01: recovery readiness is the mean of three different indicators, all 27 countries", {
+  expect_equal(scored$recovery_readiness_score,
+               rowMeans(scored[c("rec_insurance", "rec_social", "rec_institutions")]))
+  expect_false(anyNA(scored$recovery_readiness_score))
+  expect_equal(at(scored, "BRB", "rec_insurance"), 10)
+  expect_equal(at(scored, "HTI", "rec_social"), 0.66)
+})
+
+test_that("REC-02: no protection gap, code year or dollar gap estimate is left in the outputs", {
+  gone <- c("protection_gap", "structural_gap_usd", "structural_vuln_score", "code_year",
+            "sendai_target_g", "insurance_penetration", "exposure_score")
+  expect_false(any(gone %in% c(names(scores_int), names(country_scores))))
 })
 
 # ---------------------------------------------------------------------------
-# NBS-03: nbs_flag is a character column with expected levels
+# FIN: link to financing instruments
 # ---------------------------------------------------------------------------
-test_that("NBS-03: nbs_flag is a character column with expected levels", {
-  expect_true("nbs_flag" %in% names(scores_int))
-  expect_true(is.character(scores_int$nbs_flag))
-  valid_flags <- c("NbS Primary", "NbS Complement", "Structural Priority")
-  expect_true(all(scores_int$nbs_flag %in% valid_flags))
+test_that("FIN-01: contingent credit needs high risk and a reported strategy", {
+  cc <- scored$iso3[scored$fin_contingent_credit]
+  expect_true(all(scored$risk_class_baseline[scored$fin_contingent_credit] %in% c("High", "Very High")))
+  expect_true(all(scored$sendai_e1_score[scored$fin_contingent_credit] >= 0.5))
+  expect_false(any(scored$fin_contingent_credit & scored$fin_technical_assistance))
+  expect_false("HND" %in% cc)  # high risk, but no E-1 score
+})
+
+test_that("FIN-02: CCRIF membership comes from the member list, not from a score", {
+  expect_equal(sum(scores_int$ccrif_member), 13)
+  label <- scores_int$finance_options[scores_int$fin_parametric & scores_int$ccrif_member]
+  expect_true(all(grepl("(CCRIF member)", label, fixed = TRUE)))
 })
 
 # ---------------------------------------------------------------------------
-# STRUCT-01: structural_vuln_score present and in [0, 1]
+# OUT: outputs
 # ---------------------------------------------------------------------------
-test_that("STRUCT-01: structural_vuln_score present and in [0, 1]", {
-  expect_true("structural_vuln_score" %in% names(scores_int))
-  expect_true(all(scores_int$structural_vuln_score >= 0 & scores_int$structural_vuln_score <= 1, na.rm = TRUE))
+test_that("OUT-01: the committed outputs are what the code produces from lac_master.csv", {
+  tmp <- tempfile(fileext = ".csv")
+  readr::write_csv(round_scores(scored), tmp, na = "")
+  expect_identical(readLines(tmp), readLines(here::here("data/processed/scores_intermediate.csv")))
+  expect_identical(readLines(tmp), readLines(here::here("dashboard/data/scores_intermediate.csv")))
 })
 
-# ---------------------------------------------------------------------------
-# STRUCT-02: structural_gap_usd present and all values > 0
-# ---------------------------------------------------------------------------
-test_that("STRUCT-02: structural_gap_usd present and all values > 0", {
-  expect_true("structural_gap_usd" %in% names(scores_int))
-  expect_true(all(scores_int$structural_gap_usd > 0, na.rm = TRUE))
-})
-
-# ---------------------------------------------------------------------------
-# REC-01: recovery_readiness_score present and in [0, 1]
-# ---------------------------------------------------------------------------
-test_that("REC-01: recovery_readiness_score present and in [0, 1]", {
-  expect_true("recovery_readiness_score" %in% names(scores_int))
-  expect_true(all(scores_int$recovery_readiness_score >= 0 & scores_int$recovery_readiness_score <= 1, na.rm = TRUE))
-})
-
-# ---------------------------------------------------------------------------
-# REC-02: GDP-weighted mean protection_gap is within [0.76, 0.86] (Swiss Re sigma target)
-# ---------------------------------------------------------------------------
-test_that("REC-02: GDP-weighted mean protection_gap is within [0.76, 0.86] (Swiss Re sigma target)", {
-  expect_true("protection_gap" %in% names(scores_int))
-  wt_mean <- weighted.mean(scores_int$protection_gap, scores_int$gdp_usd)
-  expect_true(wt_mean >= 0.76 && wt_mean <= 0.86,
-              info = paste("Weighted protection gap mean:", round(wt_mean, 3)))
-})
-
-# ---------------------------------------------------------------------------
-# REC-03: parametric_flag column present and is character
-# ---------------------------------------------------------------------------
-test_that("REC-03: parametric_flag column present and is character", {
-  expect_true("parametric_flag" %in% names(scores_int))
-  expect_true(is.character(scores_int$parametric_flag))
-})
-
-# ---------------------------------------------------------------------------
-# SENDAI-01: sendai_target_e and sendai_target_g columns present
-# ---------------------------------------------------------------------------
-test_that("SENDAI-01: sendai_target_e and sendai_target_g columns present in scores_intermediate", {
-  expect_true("sendai_target_e" %in% names(scores_int))
-  expect_true("sendai_target_g" %in% names(scores_int))
-})
-
-# ---------------------------------------------------------------------------
-# SENDAI-02: Sendai target columns contain exactly the three ordinal strings
-# ---------------------------------------------------------------------------
-test_that("SENDAI-02: Sendai target columns contain exactly the three ordinal strings", {
-  valid_ordinal <- c("Reported", "Partial", "Not Reported")
-  expect_true(all(scores_int$sendai_target_e %in% valid_ordinal))
-  expect_true(all(scores_int$sendai_target_g %in% valid_ordinal))
-  expect_true(is.character(scores_int$sendai_target_e))
-  expect_true(is.character(scores_int$sendai_target_g))
-})
-
-# ---------------------------------------------------------------------------
-# EXP-01 (function-level): score_exposure() direct behavioural tests
-# ---------------------------------------------------------------------------
-test_that("EXP-01: score_exposure() adds exposure_score in [0,1] with no NA for all 27 countries", {
-  result <- score_exposure(lac)
-  expect_true("exposure_score" %in% names(result),
-              info = "EXP-01: exposure_score column must be present")
-  expect_equal(nrow(result), 27L)
-  expect_false(any(is.na(result$exposure_score)),
-               info = "EXP-01: NA values found in exposure_score")
-  expect_true(all(result$exposure_score >= 0 & result$exposure_score <= 1),
-              info = "EXP-01: exposure_score values outside [0,1]")
-})
-
-test_that("EXP-01: Brazil and Mexico have higher exposure than Caribbean SIDS average", {
-  result    <- score_exposure(lac)
-  bra_score <- result$exposure_score[result$iso3 == "BRA"]
-  mex_score <- result$exposure_score[result$iso3 == "MEX"]
-  sids_mean <- mean(result$exposure_score[result$sub_region == "Caribbean SIDS"],
-                    na.rm = TRUE)
-  expect_true(bra_score > sids_mean,
-              info = paste("BRA", round(bra_score, 3), "not > SIDS mean", round(sids_mean, 3)))
-  expect_true(mex_score > sids_mean,
-              info = paste("MEX", round(mex_score, 3), "not > SIDS mean", round(sids_mean, 3)))
-})
-
-test_that("EXP-01: Haiti exposure_score > 0.05 (infrastructure proxy elevates exposure above small-GDP SIDS floor)", {
-  result    <- score_exposure(lac)
-  hti_score <- result$exposure_score[result$iso3 == "HTI"]
-  expect_true(hti_score > 0.05,
-              info = paste("Haiti exposure_score =", round(hti_score, 4), "(expected > 0.05)"))
-})
-
-# ---------------------------------------------------------------------------
-# EXP-02 (function-level): score_vulnerability() direct behavioural tests
-# ---------------------------------------------------------------------------
-test_that("EXP-02: score_vulnerability() adds vulnerability_score in [0,1] with no NA", {
-  result <- score_vulnerability(lac)
-  expect_true("vulnerability_score" %in% names(result),
-              info = "EXP-02: vulnerability_score column must be present")
-  expect_equal(nrow(result), 27L)
-  expect_false(any(is.na(result$vulnerability_score)),
-               info = "EXP-02: NA values found in vulnerability_score")
-  expect_true(all(result$vulnerability_score >= 0 & result$vulnerability_score <= 1),
-              info = "EXP-02: vulnerability_score values outside [0,1]")
-})
-
-test_that("EXP-02: Haiti vulnerability_score > 0.70 (poor governance + low life_exp + high INFORM)", {
-  result   <- score_vulnerability(lac)
-  hti_vuln <- result$vulnerability_score[result$iso3 == "HTI"]
-  expect_true(hti_vuln > 0.70,
-              info = paste("Haiti vulnerability_score =", round(hti_vuln, 4), "(expected > 0.70)"))
-})
-
-test_that("EXP-02: governance inversion — Chile and Costa Rica lower vulnerability than Caribbean SIDS mean", {
-  result    <- score_vulnerability(lac)
-  chl_vuln  <- result$vulnerability_score[result$iso3 == "CHL"]
-  cri_vuln  <- result$vulnerability_score[result$iso3 == "CRI"]
-  sids_mean <- mean(result$vulnerability_score[result$sub_region == "Caribbean SIDS"],
-                    na.rm = TRUE)
-  expect_true(chl_vuln < sids_mean,
-              info = paste("Chile", round(chl_vuln, 3), "not < SIDS mean", round(sids_mean, 3)))
-  expect_true(cri_vuln < sids_mean,
-              info = paste("Costa Rica", round(cri_vuln, 3), "not < SIDS mean", round(sids_mean, 3)))
+test_that("OUT-02: country_scores.csv has the headline columns, 27 countries, ranks 1 to 27", {
+  expect_identical(names(country_scores), COUNTRY_SCORE_COLS)
+  expect_equal(country_scores$risk_rank, 1:27)
+  expect_equal(country_scores$iso3[1], "HTI")
 })
