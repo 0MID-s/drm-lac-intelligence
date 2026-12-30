@@ -3522,7 +3522,7 @@ window.onload = function() {
 <p>This report compares disaster risk in 27 countries of Latin America and the Caribbean. It covers five hazards: tropical cyclone, flood, earthquake, volcano and drought. Four indices, each from 0 to 10, describe multi-hazard risk, two enabling conditions for early warning, readiness to recover, and the feasibility of mangrove-based protection. All inputs are published data, listed with edition and licence in the <a href="#appendix-data-and-method">appendix</a>.</p>
 <p>Scenario shown: <strong>Baseline</strong>.</p>
 <ul>
-<li><strong>Risk is highest in Haiti, Honduras and Guatemala.</strong> Nine countries are in the class High: Haiti, Honduras, Guatemala, Nicaragua, Venezuela, Ecuador, Bolivia, Peru and Colombia. No countries reach Very High.</li>
+<li><strong>Risk is highest in Haiti, Honduras and Guatemala.</strong> Nine countries are in the class High: Haiti, Honduras, Guatemala, Nicaragua, Venezuela, Ecuador, Bolivia, Peru and Colombia. No countries reach Very High. Five countries are High or above in every sensitivity test: Haiti, Honduras, Guatemala, Nicaragua and Venezuela.</li>
 <li><strong>Haiti ranks first in every test.</strong> In 1,000 random draws of the hazard weights (±20%), at least four of the five highest-ranked countries stay in the top five.</li>
 <li><strong>Hazard alone does not explain risk.</strong> Haiti and Chile have almost the same hazard score (6.1 and 6.0), but their risk scores are 6.7 and 3.9.</li>
 <li><strong>The projected change to 2050 is small next to today’s differences.</strong> Risk rises by at most 0.20 points under RCP4.5 and 0.30 under RCP8.5, while the countries lie 4.25 points apart today. This change covers flood, drought, malaria and dengue. It does not cover cyclone wind.</li>
@@ -4334,18 +4334,19 @@ Table 4: Years of the country indicators
 <div id="tbl-sensitivity" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sensitivity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table 5: Change in the result when a choice made in this report is changed. Every row is compared with the baseline.
+Table 5: Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, the last column counts the countries that are High or above in every draw.
 </figcaption>
 <div aria-describedby="tbl-sensitivity-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <div class="cell-output-display">
 <table class="do-not-create-environment cell caption-top table table-sm table-striped small">
 <colgroup>
-<col style="width: 41%">
-<col style="width: 8%">
-<col style="width: 14%">
-<col style="width: 12%">
-<col style="width: 11%">
-<col style="width: 12%">
+<col style="width: 36%">
+<col style="width: 7%">
+<col style="width: 13%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 10%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -4355,6 +4356,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <th style="text-align: right;">Top five kept</th>
 <th style="text-align: left;">Ranked first</th>
 <th style="text-align: right;">Class changes</th>
+<th style="text-align: right;">High or above</th>
 </tr>
 </thead>
 <tbody>
@@ -4365,6 +4367,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">4</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">2</td>
+<td style="text-align: right;">8</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Volcanic hazard left out</td>
@@ -4373,6 +4376,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">6</td>
+<td style="text-align: right;">7</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Volcanic classes scored 3.3, 6.7 and 10</td>
@@ -4381,6 +4385,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">4</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">0</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">Flood = higher of river and coastal flood</td>
@@ -4389,6 +4394,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">Arithmetic mean of the five hazards</td>
@@ -4397,6 +4403,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">4</td>
+<td style="text-align: right;">5</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">RCP4.5, 2050</td>
@@ -4405,6 +4412,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">RCP8.5, 2050</td>
@@ -4413,6 +4421,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="even">
 <td style="text-align: left;">RCP4.5, 2050, conflict part taken out</td>
@@ -4421,6 +4430,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">1</td>
+<td style="text-align: right;">9</td>
 </tr>
 <tr class="odd">
 <td style="text-align: left;">RCP8.5, 2050, conflict part taken out</td>
@@ -4429,6 +4439,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 <td style="text-align: right;">5</td>
 <td style="text-align: left;">Haiti</td>
 <td style="text-align: right;">2</td>
+<td style="text-align: right;">9</td>
 </tr>
 </tbody>
 </table>
@@ -4437,7 +4448,7 @@ Table 5: Change in the result when a choice made in this report is changed. Eve
 </figure>
 </div>
 </div>
-<p>The ranking is stable. The classes are less so: leaving out volcanic hazard moves six countries to another class.</p>
+<p>The ranking is stable. The classes are less so: leaving out volcanic hazard moves six countries to another class. The number of countries that are High or above therefore depends on the method. It is nine at baseline, seven without volcanic hazard and five with an arithmetic mean. In some weight draws Colombia falls below the limit. Five countries are High or above in every test: Haiti, Honduras, Guatemala, Nicaragua and Venezuela.</p>
 </section>
 <section id="limits" class="level2" data-number="13.4">
 <h2 data-number="13.4" class="anchored" data-anchor-id="limits"><span class="header-section-number">13.4</span> Limits</h2>

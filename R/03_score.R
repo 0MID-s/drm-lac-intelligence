@@ -148,7 +148,8 @@ scenario_without_conflict <- function(hazard_exposure, cc_baseline, cc_scenario)
 #' 2. Named alternatives for the choices that are not taken from INFORM.
 #' 3. The two scenarios, as scored and with the conflict part taken out, for the countries
 #'    that have a projection.
-#' Every row is compared with the baseline.
+#' Every row is compared with the baseline. `high_countries` lists the countries in the class
+#' High or Very High; for the random weights, those that are in it in every draw.
 sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
   base <- lac$risk_baseline
   top5 <- lac$iso3[order(-base)][1:5]
@@ -160,7 +161,8 @@ sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
       spearman = stats::cor(base[ok], r[ok], method = "spearman"),
       top5_kept = sum(lac$iso3[order(-r)][1:5] %in% top5),
       first = lac$iso3[which.max(r)],
-      class_changes = sum(risk_class(r[ok]) != risk_class(base[ok])))
+      class_changes = sum(risk_class(r[ok]) != risk_class(base[ok])),
+      high_countries = paste(lac$iso3[risk_class(r) %in% c("High", "Very High")], collapse = " "))
   }
   set.seed(seed)
   draws <- dplyr::bind_rows(lapply(seq_len(n_draws), function(i) {
@@ -190,7 +192,8 @@ sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
     dplyr::summarise(draws, kind = "weights",
       test = sprintf("Hazard weights +/- %.0f%%, %d draws (worst case)", 100 * spread, n_draws),
       countries = min(countries), spearman = min(spearman), top5_kept = min(top5_kept),
-      first = paste(unique(first), collapse = ", "), class_changes = max(class_changes)),
+      first = paste(unique(first), collapse = ", "), class_changes = max(class_changes),
+      high_countries = paste(Reduce(intersect, strsplit(high_countries, " ")), collapse = " ")),
     alternatives,
     scenarios
   )

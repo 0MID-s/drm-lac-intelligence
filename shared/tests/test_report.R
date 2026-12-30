@@ -47,3 +47,16 @@ test_that("the results table in the README matches the scores", {
     expect_identical(r[3:6], c(two(s$risk_baseline), two(s$risk_rcp45_2050), two(s$risk_rcp85_2050), s$risk_class_baseline))
   }
 })
+
+test_that("report and README name the countries that are High in every sensitivity test", {
+  sens    <- readr::read_csv(here::here("data/processed/sensitivity.csv"), show_col_types = FALSE)
+  always  <- scores$country[scores$iso3 %in% Reduce(intersect, strsplit(sens$high_countries, " "))]
+  named   <- function(line) scores$country[vapply(scores$country, grepl, logical(1), x = line, fixed = TRUE)]
+  in_md   <- sub(".*stay High or above in every sensitivity test:", "", grep("stay High or above in every sensitivity test:", readme, value = TRUE))
+  bullets <- xml2::xml_text(xml2::xml_find_all(page, "//main//li"))
+  in_html <- sub(".*are High or above in every sensitivity test:", "", grep("are High or above in every sensitivity test:", bullets, value = TRUE))
+  expect_length(in_md, 1)
+  expect_length(in_html, 1)
+  expect_setequal(named(in_md), always)
+  expect_setequal(named(in_html), always)
+})

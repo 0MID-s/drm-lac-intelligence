@@ -27,7 +27,7 @@ Simple rules link the indices to three financing instruments: contingent credit,
 | Nicaragua | 5.47 | 5.67 | 5.70 | High |
 | Venezuela | 5.42 | 5.56 | 5.59 | High |
 
-- Nine countries are in the class High; none is in the class Very High.
+- Nine countries are in the class High; none is in the class Very High. Five of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala, Nicaragua and Venezuela.
 - Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the published ranking stays at 0.98 or higher.
 - The projected change to 2050 moves one country to another class: Suriname, from Low to Medium.
 - Seven countries have no E-1 score. Three of them (Honduras, Nicaragua and Venezuela) are in the class High.

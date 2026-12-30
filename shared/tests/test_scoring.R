@@ -88,6 +88,15 @@ test_that("SENS-01: sensitivity_test() reports the committed values and is repro
   expect_equal(sens$countries, ifelse(sens$kind == "scenario", 26, 27))
 })
 
+test_that("SENS-02: the table names the countries that are High or above in each test", {
+  high <- stats::setNames(strsplit(sens$high_countries, " "), sens$test)
+  he   <- rowMeans(scored[HAZARD_COLS])
+  risk <- (he * scored$vulnerability * scored$lack_coping_capacity)^(1 / 3)
+  expect_setequal(high[["Arithmetic mean of the five hazards"]], scored$iso3[round(risk, 1) >= 5.1])
+  expect_setequal(high[["RCP8.5, 2050"]], scores_int$iso3[scores_int$risk_class_rcp85_2050 %in% c("High", "Very High")])
+  expect_setequal(Reduce(intersect, high), c("HTI", "HND", "GTM", "NIC", "VEN"))
+})
+
 # ---------------------------------------------------------------------------
 # EWS / NBS / REC
 # ---------------------------------------------------------------------------

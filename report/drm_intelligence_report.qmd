@@ -66,6 +66,10 @@ no_e1_hi  <- ranked$country[is.na(ranked$sendai_e1_score) & ranked$risk_class_ba
 lost      <- scores$country[which(scores$mangrove_change_clear & scores$mangrove_change_pct < 0)]
 rho_ins   <- cor(scores$risk_baseline, scores$nonlife_premium_pct_gdp, method = "spearman")
 draws     <- dplyr::filter(sens, kind == "weights")
+# Which countries are High or Very High in each sensitivity test, and in all of them?
+sens_high   <- stats::setNames(strsplit(sens$high_countries, " "), sens$test)
+always_high <- ranked$country[ranked$iso3 %in% Reduce(intersect, sens_high)]
+drops       <- ranked$country[in_high & !ranked$iso3 %in% sens_high[[draws$test]]]
 ```
 
 # Executive Summary
@@ -74,7 +78,7 @@ This report compares disaster risk in `r nrow(scores)` countries of Latin Americ
 
 Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.
 
-- **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High.
+- **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High. `r N_word(length(always_high))` countries are High or above in every sensitivity test: `r listing(always_high)`.
 - **Haiti ranks first in every test.** In 1,000 random draws of the hazard weights (±20%), at least `r n_word(draws$top5_kept)` of the five highest-ranked countries stay in the top five.
 - **Hazard alone does not explain risk.** Haiti and Chile have almost the same hazard score (`r f1(at("HTI", "hazard_exposure_score"))` and `r f1(at("CHL", "hazard_exposure_score"))`), but their risk scores are `r f1(at("HTI", "risk_baseline"))` and `r f1(at("CHL", "risk_baseline"))`.
 - **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. This change covers flood, drought, malaria and dengue. It does not cover cyclone wind.
@@ -339,17 +343,17 @@ $$H = \frac{10}{9}\left[10 - \left(\prod_{i=1}^{5}\left(\frac{10 - h_i}{10}\cdot
 
 ```{r}
 #| label: tbl-sensitivity
-#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline."
+#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, the last column counts the countries that are High or above in every draw."
 sens |>
   dplyr::transmute(
     Test = test, Countries = countries, `Rank correlation` = formatC(spearman, format = "f", digits = 4),
     `Top five kept` = top5_kept, `Ranked first` = scores$country[match(first, scores$iso3)],
-    `Class changes` = class_changes
+    `Class changes` = class_changes, `High or above` = lengths(sens_high)
   ) |>
-  knitr::kable(align = "lrrrlr")
+  knitr::kable(align = "lrrrlrr")
 ```
 
-The ranking is stable. The classes are less so: leaving out volcanic hazard moves `r n_word(sens$class_changes[sens$test == "Volcanic hazard left out"])` countries to another class.
+The ranking is stable. The classes are less so: leaving out volcanic hazard moves `r n_word(sens$class_changes[sens$test == "Volcanic hazard left out"])` countries to another class. The number of countries that are High or above therefore depends on the method. It is `r n_word(sum(in_high))` at baseline, `r n_word(length(sens_high[["Volcanic hazard left out"]]))` without volcanic hazard and `r n_word(length(sens_high[["Arithmetic mean of the five hazards"]]))` with an arithmetic mean. In some weight draws `r listing(drops)` falls below the limit. `r N_word(length(always_high))` countries are High or above in every test: `r listing(always_high)`.
 
 ## Limits
 
