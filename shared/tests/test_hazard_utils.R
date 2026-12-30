@@ -46,3 +46,19 @@ test_that("compute_composite_index errors when names mismatch", {
   weights <- c(heat = 1.0)  # wrong name
   expect_error(compute_composite_index(layers, weights))
 })
+
+test_that("inverted_geo_mean: equal inputs return themselves; 0 and 10 are the limits", {
+  same <- data.frame(a = c(0, 4.2, 10), b = c(0, 4.2, 10))
+  expect_equal(inverted_geo_mean(same, c("a", "b")), c(0, 4.2, 10))
+})
+
+test_that("inverted_geo_mean: weights shift the result towards the heavier column", {
+  d <- data.frame(a = 8, b = 2)
+  heavy_a <- inverted_geo_mean(d, c("a", "b"), c(a = 1.2, b = 0.8))
+  expect_gt(heavy_a, inverted_geo_mean(d, c("a", "b")))
+  expect_lt(heavy_a, 8)
+})
+
+test_that("inverted_geo_mean: a missing input gives a missing result, not a guess", {
+  expect_true(is.na(inverted_geo_mean(data.frame(a = 5, b = NA_real_), c("a", "b"))))
+})

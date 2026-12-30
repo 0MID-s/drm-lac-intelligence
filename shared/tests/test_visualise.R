@@ -1,185 +1,97 @@
 # shared/tests/test_visualise.R
-# Unit tests for R/03_visualise.R — DRM LAC chart functions
-# TDD RED: written before implementation; all tests should FAIL until 03_visualise.R exists.
+# Tests for R/03_visualise.R. They run on the committed scores and check what each chart
+# shows, not only that a chart is returned.
 
 library(testthat)
 library(here)
 here::i_am("drm-lac-intelligence.Rproj")
-
-# ---------------------------------------------------------------------------
-# Load viz_utils.R (required for DRM_COLOURS, RISK_PALETTE, theme_drm etc.)
-# ---------------------------------------------------------------------------
 source(here::here("shared/R/viz_utils.R"))
+source(here::here("R/03_visualise.R"))
 
-# ---------------------------------------------------------------------------
-# Load 03_visualise.R — tests will FAIL if file does not exist
-# ---------------------------------------------------------------------------
-vis_path <- here::here("R/03_visualise.R")
-if (!file.exists(vis_path)) {
-  stop("R/03_visualise.R not found — tests cannot proceed (expected RED in TDD Wave 0)")
-}
-source(vis_path)
+scores <- load_scores()
+layer  <- function(p, i) suppressWarnings(ggplot2::layer_data(p, i))
+y_order <- function(p) suppressWarnings(ggplot2::ggplot_build(p))$layout$panel_params[[1]]$y$get_labels()
 
-# ---------------------------------------------------------------------------
-# Minimal scores fixture — 4 rows, covers all required columns
-# ---------------------------------------------------------------------------
-make_fixture <- function() {
-  data.frame(
-    iso3                    = c("ARG", "BRA", "HTI", "JAM"),
-    country                 = c("Argentina", "Brazil", "Haiti", "Jamaica"),
-    sub_region              = c("South America", "South America", "Caribbean SIDS", "Caribbean SIDS"),
-    hazard_composite        = c(0.45, 0.38, 0.82, 0.61),
-    exposure_score          = c(0.52, 0.67, 0.78, 0.55),
-    vulnerability_score     = c(0.40, 0.35, 0.91, 0.58),
-    ews_readiness_score     = c(0.62, 0.71, 0.22, 0.44),
-    nbs_feasibility_score   = c(0.55, 0.60, 0.40, 0.70),
-    recovery_readiness_score= c(0.50, 0.55, 0.20, 0.45),
-    ews_gap_tier            = c("Medium", "Low", "Critical", "High"),
-    structural_gap_usd      = c(20300, 45000, 1200, 3400),
-    protection_gap          = c(0.77, 0.65, 0.95, 0.88),
-    sendai_target_e         = c("Partial", "Reported", "Not Reported", "Partial"),
-    sendai_target_g         = c("Not Reported", "Partial", "Not Reported", "Reported"),
-    hazard_EQ_num           = c(0.50, 0.40, 0.60, 0.35),
-    hazard_FL_num           = c(0.50, 0.55, 0.70, 0.45),
-    hazard_CY_num           = c(0.25, 0.20, 0.90, 0.75),
-    hazard_VO_num           = c(0.25, 0.15, 0.30, 0.20),
-    hazard_DR_num           = c(0.50, 0.45, 0.55, 0.40),
-    composite_baseline_2024 = c(0.45, 0.38, 0.82, 0.61),
-    composite_baseline_2030 = c(0.47, 0.40, 0.86, 0.64),
-    composite_baseline_2050 = c(0.50, 0.43, 0.92, 0.68),
-    composite_rcp45_2024    = c(0.45, 0.38, 0.82, 0.61),
-    composite_rcp45_2030    = c(0.49, 0.41, 0.88, 0.66),
-    composite_rcp45_2050    = c(0.53, 0.45, 0.97, 0.72),
-    composite_rcp85_2024    = c(0.45, 0.38, 0.82, 0.61),
-    composite_rcp85_2030    = c(0.50, 0.43, 0.92, 0.68),
-    composite_rcp85_2050    = c(0.58, 0.49, 1.05, 0.78),
-    stringsAsFactors        = FALSE
-  )
-}
-
-scores <- make_fixture()
-
-# ===========================================================================
-# Test group 1: plot_choropleth_drm
-# ===========================================================================
-test_that("plot_choropleth_drm returns a ggplot object", {
-  p <- plot_choropleth_drm(scores, scenario = "baseline", year = 2024)
-  expect_s3_class(p, "gg")
+test_that("load_scores returns 27 countries with ordered risk classes", {
+  expect_equal(nrow(scores), 27)
+  expect_identical(levels(scores$risk_class_baseline), names(RISK_CLASS_COLOURS))
+  expect_false(anyNA(scores$risk_class_baseline))
+  expect_false(anyNA(scores$sub_region))
 })
 
-test_that("plot_choropleth_drm stopifnot fires on bad scenario/year", {
-  expect_error(plot_choropleth_drm(scores, scenario = "nonsense", year = 2099))
+test_that("map: all 27 countries are matched to a polygon, 26 of them in the scenarios", {
+  expect_equal(sum(!is.na(plot_choropleth_drm(scores)$data$class)), 27)
+  for (s in c("rcp45_2050", "rcp85_2050")) {
+    d <- plot_choropleth_drm(scores, s)$data
+    expect_equal(sum(!is.na(d$class)), 26)
+    expect_match(d$label[d$iso_a3 == "ATG"], "no projection")
+  }
+  expect_no_error(layer(plot_choropleth_drm(scores), 1))
 })
 
-# ===========================================================================
-# Test group 2: plot_risk_matrix_drm
-# ===========================================================================
-test_that("plot_risk_matrix_drm returns a ggplot object", {
+test_that("map: a scenario or year without data is refused", {
+  expect_error(plot_choropleth_drm(scores, "rcp45_2030"), "scenario must be one of")
+  expect_error(plot_choropleth_drm(scores, "baseline_2050"), "scenario must be one of")
+})
+
+test_that("risk matrix: a point lies above a class line exactly when it has that class", {
   p <- plot_risk_matrix_drm(scores)
-  expect_s3_class(p, "gg")
+  d <- p$data
+  above <- function(line) d$social >= sqrt(CLASS_LINES[[line]]^3 / d$hazard_exposure_score)
+  expect_identical(above("High"), d$risk_class_baseline %in% c("High", "Very High"))
+  expect_identical(above("Medium"), !d$risk_class_baseline %in% c("Low", "Very Low"))
+  expect_equal(nrow(layer(p, 3)), 27)
 })
 
-# ===========================================================================
-# Test group 3: plot_radar_drm (polygon closure)
-# ===========================================================================
-test_that("plot_radar_drm returns a ggplot object", {
-  p <- plot_radar_drm(scores)
-  expect_s3_class(p, "gg")
+test_that("radar: readiness is shown as a shortfall and polygons close with straight lines", {
+  p <- plot_radar_drm(scores, c("Haiti", "Honduras"))
+  d <- p$data
+  hti <- scores[scores$iso3 == "HTI", ]
+  shown <- function(name) d$value[d$country == "Haiti" & grepl(name, d$dimension)]
+  expect_equal(shown("Recovery"), 10 - hti$recovery_readiness_score)
+  expect_equal(shown("Early-warning"), 10 - hti$ews_enablers_score)
+  expect_equal(shown("Hazard"), hti$hazard_exposure_score)
+  # Honduras has no E-1 score: the axis is left out and the chart says so
+  expect_equal(sum(d$country == "Honduras"), 4)
+  expect_match(p$labels$caption, "Honduras")
+  expect_true(p$coordinates$is_linear())
+  expect_no_error(layer(p, 1))
 })
 
-test_that("plot_radar_drm closes polygon: first and last dim per country are identical", {
-  # Extract the data used in the chart by re-running the pivot logic
-  dims   <- c("hazard_composite", "exposure_score", "vulnerability_score",
-              "ews_readiness_score", "nbs_feasibility_score", "recovery_readiness_score")
-  labels <- c("Hazard", "Exposure", "Vulnerability", "EWS", "NbS", "Recovery")
-
-  long <- scores |>
-    dplyr::select(country, dplyr::all_of(dims)) |>
-    tidyr::pivot_longer(-country, names_to = "dimension", values_to = "value") |>
-    dplyr::mutate(dimension = factor(dimension, levels = dims, labels = labels))
-
-  long_closed <- dplyr::bind_rows(
-    long,
-    long |> dplyr::filter(dimension == labels[1]) |>
-      dplyr::mutate(dimension = factor(labels[1], levels = labels))
-  )
-
-  # For each country the first and last rows should have the same dimension label
-  for (ctry in unique(long_closed$country)) {
-    ctry_rows <- long_closed[long_closed$country == ctry, ]
-    expect_equal(as.character(ctry_rows$dimension[1]),
-                 as.character(ctry_rows$dimension[nrow(ctry_rows)]))
-  }
+test_that("hazard chart: 27 countries by five hazards, ordered by the combined score", {
+  p <- plot_hazard_heatmap_drm(scores)
+  expect_equal(nrow(layer(p, 1)), 27 * 5)
+  expect_identical(y_order(p), scores$country[order(scores$hazard_exposure_score)])
+  mex <- p$data[p$data$country == "Mexico" & grepl("Tropical", p$data$hazard), ]
+  expect_equal(mex$score, scores$hz_tropical_cyclone[scores$iso3 == "MEX"])
 })
 
-test_that("plot_radar_drm respects countries filter", {
-  p <- plot_radar_drm(scores, countries = c("Haiti", "Jamaica"))
-  expect_s3_class(p, "gg")
-})
-
-# ===========================================================================
-# Test group 4: plot_hazard_stacked_drm
-# ===========================================================================
-test_that("plot_hazard_stacked_drm returns a ggplot object", {
-  p <- plot_hazard_stacked_drm(scores)
-  expect_s3_class(p, "gg")
-})
-
-# ===========================================================================
-# Test group 5: plot_ews_dumbbell_drm
-# ===========================================================================
-test_that("plot_ews_dumbbell_drm returns a ggplot object", {
+test_that("early-warning chart: countries without an E-1 score are labelled, not drawn as zero", {
   p <- plot_ews_dumbbell_drm(scores)
-  expect_s3_class(p, "gg")
+  no_e1 <- scores$country[is.na(scores$ews_strategy)]
+  expect_length(no_e1, 7)
+  expect_setequal(head(y_order(p), 7), no_e1)
+  expect_equal(nrow(layer(p, 2)), 27 + 20)   # 27 reach points, 20 strategy points
+  expect_equal(nrow(layer(p, 3)), 7)
 })
 
-# ===========================================================================
-# Test group 6: plot_treemap_drm
-# ===========================================================================
-test_that("plot_treemap_drm returns a ggplot object", {
-  p <- plot_treemap_drm(scores)
-  expect_s3_class(p, "gg")
+test_that("scenario chart: ordered by baseline risk; a missing projection is labelled", {
+  p <- plot_scenario_change_drm(scores)
+  expect_identical(y_order(p), scores$country[order(scores$risk_baseline)])
+  expect_equal(nrow(layer(p, 3)), 27 + 26 + 26)
+  expect_equal(nrow(layer(p, 4)), 1)
 })
 
-# ===========================================================================
-# Test group 7: plot_sendai_heatmap_drm
-# ===========================================================================
-test_that("plot_sendai_heatmap_drm returns a ggplot object", {
-  p <- plot_sendai_heatmap_drm(scores)
-  expect_s3_class(p, "gg")
+test_that("insurance chart shows all countries and the CCRIF members", {
+  p <- plot_insurance_drm(scores)
+  expect_equal(nrow(layer(p, 1)), 27)
+  expect_equal(sum(p$data$pool == "CCRIF SPC member"), 13)
 })
 
-# ===========================================================================
-# Test group 8: plot_protection_gap_drm
-# ===========================================================================
-test_that("plot_protection_gap_drm returns a ggplot object", {
-  p <- plot_protection_gap_drm(scores)
-  expect_s3_class(p, "gg")
-})
-
-# ===========================================================================
-# Test group 9: param resolution
-# ===========================================================================
-test_that("scenario col resolves to valid column for all 9 scenario x year combos", {
-  combos <- expand.grid(
-    scenario = c("baseline", "rcp45", "rcp85"),
-    year     = c(2024, 2030, 2050),
-    stringsAsFactors = FALSE
-  )
-  for (i in seq_len(nrow(combos))) {
-    col <- paste0("composite_", combos$scenario[i], "_", as.character(combos$year[i]))
-    expect_true(col %in% names(scores),
-                info = paste("Column missing:", col))
-  }
-})
-
-# ===========================================================================
-# Test group 10: load_scores (skipped if CSV absent)
-# ===========================================================================
-test_that("load_scores returns a data.frame when CSV exists", {
-  csv_path <- here::here("data/processed/scores_intermediate.csv")
-  skip_if_not(file.exists(csv_path), "scores_intermediate.csv not present")
-  df <- load_scores(csv_path)
-  expect_true(is.data.frame(df))
-  expect_gt(nrow(df), 0)
+test_that("mangrove chart: 24 countries, a change only where the published intervals do not overlap", {
+  p <- plot_nbs_drm(scores)
+  expect_equal(nrow(p$data), 24)
+  expect_false(any(c("ARG", "BOL", "CHL") %in% p$data$iso3))
+  expect_setequal(p$data$iso3[p$data$change != "No clear change"], c("SUR", "GRD", "VCT"))
+  expect_true(all(p$data$mangrove_change_pct[p$data$change == "Loss"] < -15))
 })

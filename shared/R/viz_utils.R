@@ -172,36 +172,3 @@ scale_fill_drm_risk <- function(...) {
 scale_color_drm_risk <- function(...) {
   ggplot2::scale_color_manual(values = RISK_PALETTE, ...)
 }
-
-# =============================================================================
-# Phase 4 Chart Helper Stubs
-# Implementations deferred to Phase 4 — stubs satisfy CONTEXT.md requirement.
-# =============================================================================
-
-#' DRM choropleth map helper (Phase 4)
-#'
-#' Produces a DRM-styled choropleth map of country-level risk scores.
-#' \strong{Not implemented — Phase 4.}
-#'
-#' @param data     An \code{sf} object with country polygons.
-#' @param fill_col Character. Name of the column to map to fill aesthetic.
-#' @param title    Character. Plot title.
-#' @return A ggplot2 object.
-plot_choropleth_drm <- function(data, fill_col, title) {
-  stop("Not implemented — Phase 4")
-}
-
-#' DRM radar/spider chart helper (Phase 4)
-#'
-#' Produces a DRM-styled radar chart comparing hazard dimensions across
-#' countries.
-#' \strong{Not implemented — Phase 4.}
-#'
-#' @param data        A data frame in long format.
-#' @param country_col Character. Name of the country grouping column.
-#' @param value_col   Character. Name of the numeric value column.
-#' @param title       Character. Plot title.
-#' @return A ggplot2 object.
-plot_radar_drm <- function(data, country_col, value_col, title) {
-  stop("Not implemented — Phase 4")
-}

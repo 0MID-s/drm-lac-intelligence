@@ -1,6 +1,6 @@
 # R/03_visualise.R
 # Visualisation module — DRM LAC Intelligence Platform
-# All functions accept a scores data frame and return ggplot2 objects.
+# All functions accept the data frame of scores_intermediate.csv and return ggplot2 objects.
 # Source this file after sourcing shared/R/viz_utils.R.
 
 suppressPackageStartupMessages({
@@ -9,557 +9,408 @@ suppressPackageStartupMessages({
   library(tidyr)
   library(scales)
   library(ggrepel)
-  library(patchwork)
   library(rnaturalearth)
   library(rnaturalearthdata)
-  library(treemapify)
 })
 
 # =============================================================================
-# Data Loader
+# Data loader and shared labels
 # =============================================================================
+
+SCENARIO_LABELS <- c(
+  baseline   = "Baseline",
+  rcp45_2050 = "RCP4.5, 2050",
+  rcp85_2050 = "RCP8.5, 2050"
+)
+
+RISK_CLASS_COLOURS <- c(
+  "Very Low"  = "#DCE9ED",
+  "Low"       = unname(RISK_PALETTE["low"]),
+  "Medium"    = unname(RISK_PALETTE["medium"]),
+  "High"      = unname(RISK_PALETTE["high"]),
+  "Very High" = unname(RISK_PALETTE["critical"])
+)
+
+REGION_COLOURS <- c(
+  "South America"   = DRM_COLOURS$primary,
+  "Central America" = DRM_COLOURS$accent,
+  "Caribbean"       = DRM_COLOURS$warning
+)
+REGION_SHAPES <- c("South America" = 21, "Central America" = 24, "Caribbean" = 22)
+
+HAZARD_AXIS <- c(
+  hz_tropical_cyclone = "Tropical\ncyclone", hz_flood = "Flood", hz_earthquake = "Earthquake",
+  hz_volcano = "Volcano", hz_drought = "Drought"
+)
+
+CAPTION_INFORM <- "Data: INFORM Risk Index 2025 v0.7.0"
+
+# INFORM rounds a score to one decimal before it assigns the class, so "Medium from 3.2" and
+# "High from 5.1" begin at 3.15 and 5.05 on an unrounded scale
+CLASS_LINES <- c(Medium = 3.15, High = 5.05)
 
 #' Load scores data for visualisation
 #'
 #' @param path character. Path to scores_intermediate.csv.
-#'   Defaults to \code{here::here("data/processed/scores_intermediate.csv")}.
 #' @return A data.frame with all scoring columns for 27 LAC countries.
 load_scores <- function(path = here::here("data/processed/scores_intermediate.csv")) {
-  readr::read_csv(path, show_col_types = FALSE)
+  readr::read_csv(path, show_col_types = FALSE, na = "") |>
+    dplyr::mutate(
+      dplyr::across(dplyr::starts_with("risk_class_"),
+                    ~ factor(.x, levels = names(RISK_CLASS_COLOURS))),
+      sub_region = factor(sub_region, levels = names(REGION_COLOURS))
+    )
+}
+
+fmt1 <- function(x) ifelse(is.na(x), "no value", formatC(x, format = "f", digits = 1))
+
+check_scenario <- function(scenario) {
+  if (!scenario %in% names(SCENARIO_LABELS)) {
+    stop("scenario must be one of: ", paste(names(SCENARIO_LABELS), collapse = ", "))
+  }
 }
 
 # =============================================================================
-# Chart 1: Choropleth Map
+# Chart 1: Map of the risk class
 # =============================================================================
 
-#' DRM choropleth: composite risk by country — LAC region
+#' Map of the multi-hazard risk class
 #'
-#' Returns a ggplot2 map of the LAC region filled by the composite risk score
-#' for a given scenario and year. Countries outside the scores data frame
-#' are rendered in light grey (\code{na.value = "#E8E8E8"}).
+#' Countries outside the study are light grey. The small islands are drawn as points
+#' because their areas are too small to see at this scale.
 #'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain column \code{iso3} and the composite column for the
-#'   requested scenario × year combination.
-#' @param scenario  character. One of \code{"baseline"}, \code{"rcp45"},
-#'   \code{"rcp85"}. Default \code{"baseline"}.
-#' @param year      numeric or character. One of \code{2024}, \code{2030},
-#'   \code{2050}. Default \code{2024}.
-#' @return A ggplot2 object ready for \code{ggsave()} or a knitr chunk.
-plot_choropleth_drm <- function(scores_df, scenario = "baseline", year = 2024) {
-  col <- paste0("composite_", scenario, "_", as.character(year))
-  stopifnot(col %in% names(scores_df))
+#' @param scores_df data.frame from load_scores().
+#' @param scenario  "baseline", "rcp45_2050" or "rcp85_2050".
+#' @return A ggplot2 object.
+plot_choropleth_drm <- function(scores_df, scenario = "baseline") {
+  check_scenario(scenario)
+  risk_col  <- paste0("risk_", scenario)
+  class_col <- paste0("risk_class_", scenario)
 
-  world    <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf")
-  map_data <- world |>
-    dplyr::left_join(
-      scores_df |> dplyr::select(iso3, dplyr::all_of(col)),
-      by = c("iso_a3" = "iso3")
-    )
+  sel <- dplyr::transmute(
+    scores_df, iso3,
+    class = .data[[class_col]],
+    label = paste0(country, "\nRisk: ", fmt1(.data[[risk_col]]),
+                   ifelse(is.na(.data[[class_col]]), " (no projection)", paste0(" (", .data[[class_col]], ")")))
+  )
+  map_data <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf") |>
+    dplyr::filter(continent %in% c("South America", "North America")) |>
+    dplyr::select(name, iso_a3, label_x, label_y) |>
+    dplyr::left_join(sel, by = c("iso_a3" = "iso3"))
+  islands <- map_data |>
+    sf::st_drop_geometry() |>
+    dplyr::filter(iso_a3 %in% c("ATG", "BRB", "GRD", "LCA", "VCT", "TTO"))
 
   ggplot2::ggplot(map_data) +
-    ggplot2::geom_sf(
-      ggplot2::aes(
-        fill = .data[[col]],
-        text = paste0(name, "\nRisk Score: ", round(.data[[col]], 3))
-      ),
-      colour = "white", linewidth = 0.15
+    suppressWarnings(ggplot2::geom_sf(ggplot2::aes(fill = class, text = label),
+                                      colour = "white", linewidth = 0.2)) +
+    suppressWarnings(ggplot2::geom_point(
+      data = islands, ggplot2::aes(x = label_x, y = label_y, fill = class, text = label),
+      shape = 21, size = 3, colour = "white", stroke = 0.4, show.legend = FALSE)) +
+    ggplot2::scale_fill_manual(
+      values = RISK_CLASS_COLOURS, na.value = "#E3E3E3", name = "Risk class",
+      breaks = intersect(names(RISK_CLASS_COLOURS), unique(as.character(sel$class)))
     ) +
-    ggplot2::scale_fill_gradientn(
-      colours  = c(DRM_COLOURS$accent, DRM_COLOURS$warning, DRM_COLOURS$danger),
-      na.value = "#E8E8E8",
-      name     = "Composite Risk [0\u20131]",
-      labels   = scales::label_number(accuracy = 0.01)
-    ) +
-    ggplot2::coord_sf(xlim = c(-120, -30), ylim = c(-58, 35), expand = FALSE) +
+    ggplot2::coord_sf(xlim = c(-118, -33), ylim = c(-56, 33), expand = FALSE) +
     theme_drm() +
     ggplot2::theme(
-      panel.grid.major.x = ggplot2::element_line(colour = "#D0D9E0", linewidth = 0.3),
-      axis.text          = ggplot2::element_blank(),
-      axis.title         = ggplot2::element_blank()
+      panel.grid.major = ggplot2::element_blank(),
+      axis.text        = ggplot2::element_blank(),
+      axis.title       = ggplot2::element_blank()
     ) +
     ggplot2::labs(
-      title   = "Multi-Hazard Composite Risk \u2014 LAC Region",
-      caption = paste0(
-        "Inputs: World Bank WDI, and synthetic values modelled on INFORM and ThinkHazard | ",
-        "Scenario: ", scenario, " ", year
-      )
+      title   = paste0("Multi-hazard risk class: ", SCENARIO_LABELS[[scenario]]),
+      caption = paste0(CAPTION_INFORM, ", INFORM Climate Change,\nThinkHazard!, NOAA NCEI. Boundaries: Natural Earth. Grey: not in the study")
     )
 }
 
 # =============================================================================
-# Chart 2: Risk Matrix Scatter
+# Chart 2: Risk matrix
 # =============================================================================
 
-#' DRM risk matrix: hazard vs vulnerability bubble chart
+#' Risk matrix: hazard and exposure against vulnerability and lack of coping capacity
 #'
-#' Scatter chart with bubble size proportional to exposure score and colour
-#' encoding sub-region. Country ISO3 labels are placed using
-#' \code{ggrepel::geom_label_repel()} to avoid overlaps.
+#' The vertical axis is the geometric mean of the two INFORM dimensions, so that every
+#' point on a dashed line has the same risk value.
 #'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{hazard_composite}, \code{vulnerability_score},
-#'   \code{exposure_score}, \code{sub_region}, \code{iso3}.
-#' @param scenario  character. One of \code{"baseline"}, \code{"rcp45"},
-#'   \code{"rcp85"}. Default \code{"baseline"} (not used in current version;
-#'   retained for API consistency).
-#' @param year      numeric or character. One of \code{2024}, \code{2030},
-#'   \code{2050}. Default \code{2024} (not used in current version; retained
-#'   for API consistency).
+#' @param scores_df data.frame from load_scores().
 #' @return A ggplot2 object.
-plot_risk_matrix_drm <- function(scores_df, scenario = "baseline", year = 2024) {
-  ggplot2::ggplot(
-    scores_df,
-    ggplot2::aes(
-      x      = hazard_composite,
-      y      = vulnerability_score,
-      size   = exposure_score,
-      colour = sub_region,
-      label  = iso3,
-      text   = paste0(country, " (", iso3, ")",
-                      "\nHazard: ",       round(hazard_composite, 3),
-                      "\nVulnerability: ", round(vulnerability_score, 3),
-                      "\nExposure: ",      round(exposure_score, 3),
-                      "\nSub-region: ",    sub_region)
-    )
-  ) +
-    ggplot2::geom_point(alpha = 0.75) +
-    ggrepel::geom_label_repel(
-      size         = 2.5,
-      max.overlaps = 20,
-      show.legend  = FALSE,
-      label.size   = 0.2
-    ) +
-    ggplot2::scale_size_continuous(range = c(3, 14), name = "Exposure") +
-    ggplot2::scale_colour_manual(
-      values = c(
-        "South America"   = DRM_COLOURS$primary,
-        "Central America" = DRM_COLOURS$accent,
-        "Caribbean SIDS"  = DRM_COLOURS$warning,
-        "Mexico"          = DRM_COLOURS$danger
-      ),
-      name = "Sub-region"
-    ) +
+plot_risk_matrix_drm <- function(scores_df) {
+  df <- dplyr::mutate(scores_df, social = sqrt(vulnerability * lack_coping_capacity))
+  curve <- tidyr::expand_grid(limit = unname(CLASS_LINES), x = seq(1.5, 8, by = 0.05)) |>
+    dplyr::mutate(y = sqrt(limit^3 / x), limit = factor(limit)) |>
+    dplyr::filter(y <= 8)
+  tag <- data.frame(x = c(7.98, 2.65), y = c(2.22, 7.35), hjust = c(1, 0),
+                    label = c("Medium above this line", "High above this line"))
+
+  ggplot2::ggplot(df, ggplot2::aes(x = hazard_exposure_score, y = social)) +
+    ggplot2::geom_line(data = curve, ggplot2::aes(x = x, y = y, group = limit),
+                       linetype = "dashed", colour = "#8A949B", linewidth = 0.4) +
+    ggplot2::geom_text(data = tag, ggplot2::aes(x = x, y = y, label = label, hjust = hjust),
+                       size = 3, colour = "#5B656C") +
+    ggplot2::geom_point(ggplot2::aes(fill = sub_region, shape = sub_region),
+                        size = 3.4, colour = "white", stroke = 0.4) +
+    ggrepel::geom_text_repel(ggplot2::aes(label = country), size = 3, colour = DRM_COLOURS$text,
+                             max.overlaps = Inf, seed = 1, segment.colour = "#B5BDC2", segment.size = 0.3) +
+    ggplot2::scale_fill_manual(values = REGION_COLOURS, name = "Region") +
+    ggplot2::scale_shape_manual(values = REGION_SHAPES, name = "Region") +
+    ggplot2::scale_x_continuous(limits = c(1.5, 8), breaks = 2:8) +
+    ggplot2::scale_y_continuous(limits = c(1.5, 8), breaks = 2:8) +
     ggplot2::labs(
-      title    = "Risk Matrix: Hazard \u00d7 Vulnerability",
-      subtitle = "Bubble size proportional to Exposure Index",
-      x        = "Hazard Composite [0\u20131]",
-      y        = "Vulnerability Score [0\u20131]",
-      caption  = "Source: Phase 3 scoring \u2014 DRM LAC Intelligence Platform"
+      title    = "Similar hazard, very different risk",
+      subtitle = "Baseline. Dashed lines: limits of the INFORM risk classes",
+      x        = "Hazard and exposure, five hazards (0 to 10)",
+      y        = "Vulnerability and lack of coping capacity (0 to 10)",
+      caption  = paste0(CAPTION_INFORM, ", ThinkHazard!, NOAA NCEI")
     ) +
     theme_drm()
 }
 
 # =============================================================================
-# Chart 3: Radar / Spider Chart (via coord_polar — no fmsb)
+# Chart 3: Radar chart
 # =============================================================================
 
-#' DRM radar chart: DRM dimension profile by country
+#' Polar coordinates that draw straight lines, so that a radar polygon closes correctly
+coord_radar <- function() {
+  ggplot2::ggproto("CoordRadar", ggplot2::coord_polar(clip = "off"), is_linear = function(coord) TRUE)
+}
+
+#' Radar chart: profile of selected countries
 #'
-#' Produces a radar/spider chart comparing six DRM scoring dimensions across
-#' countries using \code{coord_polar()}. The polygon is closed by appending a
-#' duplicate of the first dimension row for each country (required by
-#' coord_polar to draw a closed shape).
+#' All axes point the same way: further out is worse. The two readiness indices are
+#' therefore shown as shortfalls (10 minus the score). An axis without data is skipped
+#' and the caption says so.
 #'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{hazard_composite}, \code{exposure_score},
-#'   \code{vulnerability_score}, \code{ews_readiness_score},
-#'   \code{nbs_feasibility_score}, \code{recovery_readiness_score},
-#'   \code{country}.
-#' @param countries character vector or \code{NULL}. If not \code{NULL},
-#'   filters the data to the named countries before plotting. Default
-#'   \code{NULL} (all 27 countries).
+#' @param scores_df data.frame from load_scores().
+#' @param countries character vector or NULL (all countries).
 #' @return A ggplot2 object.
 plot_radar_drm <- function(scores_df, countries = NULL) {
-  dims   <- c("hazard_composite", "exposure_score", "vulnerability_score",
-              "ews_readiness_score", "nbs_feasibility_score", "recovery_readiness_score")
-  labels <- c("Hazard", "Exposure", "Vulnerability", "EWS", "NbS", "Recovery")
-
-  if (!is.null(countries)) {
-    scores_df <- dplyr::filter(scores_df, country %in% countries)
-  }
+  if (!is.null(countries)) scores_df <- dplyr::filter(scores_df, country %in% countries)
+  dims <- c("Hazard and\nexposure", "Vulnerability", "Lack of coping\ncapacity",
+            "Early-warning\nshortfall", "Recovery\nshortfall")
 
   long <- scores_df |>
-    dplyr::select(country, dplyr::all_of(dims)) |>
+    dplyr::transmute(
+      country,
+      d1 = hazard_exposure_score, d2 = vulnerability, d3 = lack_coping_capacity,
+      d4 = 10 - ews_enablers_score, d5 = 10 - recovery_readiness_score
+    ) |>
     tidyr::pivot_longer(-country, names_to = "dimension", values_to = "value") |>
-    dplyr::mutate(
-      dimension = factor(dimension, levels = dims, labels = labels)
-    )
+    dplyr::mutate(dimension = factor(dims[as.integer(sub("d", "", dimension))], levels = dims))
+  skipped <- unique(as.character(long$country[is.na(long$value)]))
+  long <- dplyr::filter(long, !is.na(value))
 
-  # Close the polygon: duplicate first row per country so geom_polygon draws
-  # a complete circuit back to the first dimension
-  long_closed <- dplyr::bind_rows(
-    long,
-    long |>
-      dplyr::filter(dimension == labels[1]) |>
-      dplyr::mutate(dimension = factor(labels[1], levels = labels))
-  )
+  note <- "Centre = 0, outer ring = 10. Further out is worse on every axis"
+  if (length(skipped) > 0) {
+    note <- paste0(note, ". No early-warning value (no E-1 score): ", paste(skipped, collapse = ", "))
+  }
 
-  ggplot2::ggplot(
-    long_closed,
-    ggplot2::aes(
-      x      = dimension,
-      y      = value,
-      group  = country,
-      colour = country,
-      text   = paste0(country, "\n", dimension, ": ", round(value, 3))
-    )
-  ) +
-    ggplot2::geom_polygon(fill = NA, linewidth = 0.8) +
-    ggplot2::coord_polar() +
-    ggplot2::ylim(0, 1) +
+  ggplot2::ggplot(long, ggplot2::aes(x = dimension, y = value, group = country, colour = country)) +
+    ggplot2::geom_polygon(fill = NA, linewidth = 0.9) +
+    ggplot2::geom_point(size = 2) +
+    coord_radar() +
+    ggplot2::scale_y_continuous(limits = c(0, 10), breaks = c(2.5, 5, 7.5, 10),
+                                expand = c(0, 0)) +
+    ggplot2::scale_colour_manual(
+      values = unname(c(DRM_COLOURS$danger, DRM_COLOURS$primary, DRM_COLOURS$warning, DRM_COLOURS$accent,
+                        "#6C5B7B", "#5B8C5A"))[seq_len(max(1, dplyr::n_distinct(long$country)))],
+      name = NULL) +
     theme_drm_polar() +
-    ggplot2::labs(
-      title   = "DRM Dimension Profile \u2014 Selected Countries",
-      caption = "Source: Phase 3 scoring \u2014 DRM LAC Intelligence Platform"
-    )
+    ggplot2::theme(plot.margin = ggplot2::margin(8, 30, 8, 30)) +
+    ggplot2::labs(title = "Country profiles", caption = note)
 }
 
 # =============================================================================
-# Chart 4: Stacked Bar — Hazard Composition
+# Chart 4: Hazard profile
 # =============================================================================
 
-#' DRM stacked bar chart: hazard composition by country
+#' Heatmap: the five hazard scores of each country
 #'
-#' Displays the contribution of five hazard types to each country's hazard
-#' profile. Countries are ordered by their composite hazard score (descending)
-#' using \code{reorder()}. Hazard component columns are pivoted to long format
-#' before plotting.
+#' The scores are not shares of a total and cannot be stacked, so each has its own cell.
 #'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{country}, \code{hazard_composite},
-#'   \code{hazard_EQ_num}, \code{hazard_FL_num}, \code{hazard_CY_num},
-#'   \code{hazard_VO_num}, \code{hazard_DR_num}.
+#' @param scores_df data.frame from load_scores().
 #' @return A ggplot2 object.
-plot_hazard_stacked_drm <- function(scores_df) {
-  hazard_long <- scores_df |>
-    dplyr::select(
-      country, hazard_composite,
-      hazard_EQ_num, hazard_FL_num, hazard_CY_num, hazard_VO_num, hazard_DR_num
-    ) |>
-    tidyr::pivot_longer(
-      cols      = c(hazard_EQ_num, hazard_FL_num, hazard_CY_num, hazard_VO_num, hazard_DR_num),
-      names_to  = "hazard_type",
-      values_to = "score"
-    ) |>
-    dplyr::mutate(
-      hazard_type = dplyr::recode(
-        hazard_type,
-        "hazard_EQ_num" = "Seismic",
-        "hazard_FL_num" = "Flood",
-        "hazard_CY_num" = "Tropical Cyclone",
-        "hazard_VO_num" = "Volcanic",
-        "hazard_DR_num" = "Drought"
-      ),
-      country = reorder(country, hazard_composite)
-    )
+plot_hazard_heatmap_drm <- function(scores_df) {
+  long <- scores_df |>
+    dplyr::mutate(country = stats::reorder(country, hazard_exposure_score)) |>
+    dplyr::select(country, dplyr::all_of(names(HAZARD_AXIS))) |>
+    tidyr::pivot_longer(-country, names_to = "hazard", values_to = "score") |>
+    dplyr::mutate(hazard = factor(HAZARD_AXIS[hazard], levels = HAZARD_AXIS))
 
-  hazard_colours <- c(
-    "Seismic"          = DRM_COLOURS$primary,
-    "Flood"            = DRM_COLOURS$accent,
-    "Tropical Cyclone" = DRM_COLOURS$warning,
-    "Volcanic"         = DRM_COLOURS$danger,
-    "Drought"          = "#8E44AD"
-  )
-
-  ggplot2::ggplot(
-    hazard_long,
-    ggplot2::aes(
-      x    = score,
-      y    = country,
-      fill = hazard_type,
-      text = paste0(country, "\n", hazard_type, ": ", round(score, 3))
-    )
-  ) +
-    ggplot2::geom_col(position = "stack") +
-    ggplot2::scale_fill_manual(values = hazard_colours, name = "Hazard Type") +
+  ggplot2::ggplot(long, ggplot2::aes(x = hazard, y = country, fill = score)) +
+    suppressWarnings(ggplot2::geom_tile(
+      ggplot2::aes(text = paste0(country, "\n", gsub("\n", " ", hazard), ": ", fmt1(score))),
+      colour = DRM_COLOURS$background, linewidth = 0.8)) +
+    ggplot2::geom_text(ggplot2::aes(label = fmt1(score), colour = score > 4.5), size = 3, show.legend = FALSE) +
+    ggplot2::scale_fill_gradient(low = "#EAF1F5", high = DRM_COLOURS$primary, limits = c(0, 10),
+                                 name = "Score (0 to 10)") +
+    ggplot2::scale_colour_manual(values = c(`FALSE` = DRM_COLOURS$text, `TRUE` = "white"), guide = "none") +
+    ggplot2::scale_x_discrete(position = "top") +
     ggplot2::labs(
-      title   = "Hazard Composition by Country",
-      subtitle = "Stacked normalised hazard component scores [0\u20131]",
-      x       = "Hazard Component Score",
-      y       = NULL,
-      caption = "Inputs: synthetic values modelled on INFORM and ThinkHazard | Note: hazard_CY = Tropical Cyclone"
+      title    = "Hazard and exposure scores by country",
+      subtitle = "Ordered by the combined score. 10 = highest",
+      x = NULL, y = NULL,
+      caption = paste0(CAPTION_INFORM, "; volcano: ThinkHazard! classes and NOAA NCEI records")
     ) +
-    theme_drm()
+    theme_drm() +
+    ggplot2::theme(panel.grid.major.x = ggplot2::element_blank(), panel.grid.major.y = ggplot2::element_blank())
 }
 
 # =============================================================================
-# Chart 5: Dumbbell Chart — EWS Readiness Gap
+# Chart 5: Early-warning enablers
 # =============================================================================
 
-#' DRM dumbbell chart: EWS readiness gap
+#' Dumbbell chart: national strategy score and communication reach
 #'
-#' Shows the gap between hazard composite score (red dot) and EWS readiness
-#' score (teal dot) per country, connected by a segment. Countries are ordered
-#' by EWS gap (hazard_composite - ews_readiness_score) descending, so the most
-#' under-served countries appear at the top.
-#'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{country}, \code{hazard_composite},
-#'   \code{ews_readiness_score}.
+#' @param scores_df data.frame from load_scores().
 #' @return A ggplot2 object.
 plot_ews_dumbbell_drm <- function(scores_df) {
   df <- scores_df |>
-    dplyr::mutate(
-      ews_gap = hazard_composite - ews_readiness_score,
-      country = reorder(country, ews_gap)
-    )
+    dplyr::arrange(!is.na(ews_strategy), ews_strategy, ews_reach) |>
+    dplyr::mutate(country = factor(country, levels = country))
+  points <- df |>
+    dplyr::select(country, `Strategy score (E-1)` = ews_strategy, `Communication reach` = ews_reach) |>
+    tidyr::pivot_longer(-country, names_to = "part", values_to = "score") |>
+    dplyr::mutate(part = factor(part, levels = c("Strategy score (E-1)", "Communication reach")))
 
   ggplot2::ggplot(df) +
     ggplot2::geom_segment(
-      ggplot2::aes(
-        x    = ews_readiness_score,
-        xend = hazard_composite,
-        y    = country,
-        yend = country
-      ),
-      colour    = DRM_COLOURS$neutral %||% "#AAAAAA",
-      linewidth = 1
-    ) +
-    ggplot2::geom_point(
-      ggplot2::aes(
-        x    = hazard_composite,
-        y    = country,
-        text = paste0(country, "\nHazard: ", round(hazard_composite, 3),
-                      "\nEWS Gap: ", round(ews_gap, 3))
-      ),
-      colour = DRM_COLOURS$danger,
-      size   = 3
-    ) +
-    ggplot2::geom_point(
-      ggplot2::aes(
-        x    = ews_readiness_score,
-        y    = country,
-        text = paste0(country, "\nEWS Readiness: ", round(ews_readiness_score, 3),
-                      "\nEWS Gap: ", round(ews_gap, 3))
-      ),
-      colour = DRM_COLOURS$accent,
-      size   = 3
-    ) +
+      data = dplyr::filter(df, !is.na(ews_strategy)),
+      ggplot2::aes(x = ews_strategy, xend = ews_reach, y = country, yend = country),
+      colour = "#B5BDC2", linewidth = 1) +
+    suppressWarnings(ggplot2::geom_point(
+      data = dplyr::filter(points, !is.na(score)),
+      ggplot2::aes(x = score, y = country, colour = part, shape = part,
+                   text = paste0(country, "\n", part, ": ", fmt1(score))),
+      size = 3)) +
+    ggplot2::geom_label(data = dplyr::filter(df, is.na(ews_strategy)),
+                        ggplot2::aes(x = 0, y = country, label = "no E-1 score"),
+                        size = 2.9, hjust = 0, colour = "#5B656C", fill = DRM_COLOURS$background,
+                        linewidth = 0) +
+    ggplot2::scale_y_discrete(limits = levels(df$country)) +
+    ggplot2::scale_colour_manual(values = c(DRM_COLOURS$danger, DRM_COLOURS$accent), name = NULL) +
+    ggplot2::scale_shape_manual(values = c(16, 17), name = NULL) +
+    ggplot2::scale_x_continuous(limits = c(0, 10), breaks = seq(0, 10, 2.5)) +
     ggplot2::labs(
-      title   = "EWS Readiness Gap: Hazard vs EWS Readiness Score",
-      subtitle = paste0(
-        "\u25cf Hazard composite (red)  \u25cf EWS readiness (teal)"
-      ),
-      x       = "Score [0\u20131]",
-      y       = NULL,
-      caption = "Source: Phase 3 scoring \u2014 DRM LAC Intelligence Platform"
+      title    = "Early-warning enablers: strategy varies far more than reach",
+      subtitle = "10 = best. Monitoring, forecasting and response are not measured",
+      x = "Score (0 to 10)", y = NULL,
+      caption = "Data: Sendai Framework Monitor E-1 as held in INFORM 2025; World Bank WDI"
     ) +
     theme_drm()
 }
 
 # =============================================================================
-# Chart 6: Treemap — Structural Protection Gap
+# Chart 6: Change by 2050
 # =============================================================================
 
-#' DRM treemap: structural protection gap by country
+#' Baseline risk and risk in 2050 under two emission scenarios
 #'
-#' Treemap where tile area encodes \code{log1p(structural_gap_usd)} to reduce
-#' extreme value compression. Tiles are coloured by sub-region. Labels show
-#' ISO3 code and raw gap value in USD millions.
-#'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{iso3}, \code{sub_region},
-#'   \code{structural_gap_usd}. Rows with \code{NA} structural_gap_usd are
-#'   silently dropped.
+#' @param scores_df data.frame from load_scores().
 #' @return A ggplot2 object.
-plot_treemap_drm <- function(scores_df) {
-  df <- scores_df |>
-    dplyr::filter(!is.na(structural_gap_usd)) |>
-    dplyr::mutate(log_gap = log1p(structural_gap_usd))
+plot_scenario_change_drm <- function(scores_df) {
+  df <- dplyr::mutate(scores_df, country = stats::reorder(country, risk_baseline))
+  points <- df |>
+    dplyr::select(country, risk_baseline, risk_rcp45_2050, risk_rcp85_2050) |>
+    tidyr::pivot_longer(-country, names_to = "scenario", values_to = "risk") |>
+    dplyr::mutate(scenario = factor(SCENARIO_LABELS[sub("^risk_", "", scenario)], levels = SCENARIO_LABELS)) |>
+    dplyr::filter(!is.na(risk))
 
-  region_colours <- c(
-    "South America"   = DRM_COLOURS$primary,
-    "Central America" = DRM_COLOURS$accent,
-    "Caribbean SIDS"  = DRM_COLOURS$warning,
-    "Mexico"          = DRM_COLOURS$danger
-  )
-
-  ggplot2::ggplot(df, ggplot2::aes(area = log_gap, fill = sub_region)) +
-    treemapify::geom_treemap() +
-    treemapify::geom_treemap_text(
-      ggplot2::aes(
-        label = paste0(iso3, "\n$", round(structural_gap_usd, 0), "M")
-      ),
-      colour   = "white",
-      size     = 9,
-      fontface = "bold"
+  ggplot2::ggplot(df) +
+    ggplot2::geom_vline(xintercept = unname(CLASS_LINES), linetype = "dashed", colour = "#8A949B", linewidth = 0.4) +
+    ggplot2::geom_segment(
+      data = dplyr::filter(df, !is.na(risk_rcp85_2050)),
+      ggplot2::aes(x = risk_baseline, xend = pmax(risk_rcp85_2050, risk_rcp45_2050),
+                   y = country, yend = country),
+      colour = "#B5BDC2", linewidth = 1) +
+    suppressWarnings(ggplot2::geom_point(
+      data = points,
+      ggplot2::aes(x = risk, y = country, colour = scenario, shape = scenario,
+                   text = paste0(country, "\n", scenario, ": ", formatC(risk, format = "f", digits = 2))),
+      size = 2.6)) +
+    ggplot2::geom_label(data = dplyr::filter(df, is.na(risk_rcp85_2050)),
+                        ggplot2::aes(x = 3.3, y = country, label = "no projection published"),
+                        size = 2.9, hjust = 0, colour = "#5B656C", fill = DRM_COLOURS$background,
+                        linewidth = 0) +
+    ggplot2::scale_y_discrete(limits = levels(df$country)) +
+    ggplot2::scale_colour_manual(values = c(DRM_COLOURS$primary, DRM_COLOURS$warning, DRM_COLOURS$danger), name = NULL) +
+    ggplot2::scale_shape_manual(values = c(16, 15, 17), name = NULL) +
+    ggplot2::scale_x_continuous(limits = c(2, 7.5), breaks = 2:7) +
+    ggplot2::labs(
+      title    = "The projected change to 2050 is small next to today's differences",
+      subtitle = paste0("The change covers flood, drought, malaria and dengue, not cyclone wind.\n",
+                        "Dashed lines: Medium from 3.2, High from 5.1"),
+      x = "Multi-hazard risk (0 to 10)", y = NULL,
+      caption = paste0(CAPTION_INFORM, "; change: INFORM Climate Change (Marzi, 2024), constant population")
     ) +
-    ggplot2::scale_fill_manual(
-      values = region_colours,
-      name   = "Sub-region",
-      na.value = "#AAAAAA"
+    theme_drm()
+}
+
+# =============================================================================
+# Chart 7: Insurance and risk
+# =============================================================================
+
+#' Non-life insurance premiums against multi-hazard risk
+#'
+#' @param scores_df data.frame from load_scores().
+#' @return A ggplot2 object.
+plot_insurance_drm <- function(scores_df) {
+  df <- dplyr::mutate(scores_df, pool = ifelse(ccrif_member, "CCRIF SPC member", "Not a member"))
+  ggplot2::ggplot(df, ggplot2::aes(x = risk_baseline, y = nonlife_premium_pct_gdp)) +
+    ggplot2::geom_point(ggplot2::aes(fill = pool, shape = pool), size = 3.4, colour = DRM_COLOURS$primary) +
+    ggrepel::geom_text_repel(ggplot2::aes(label = country), size = 3, colour = DRM_COLOURS$text,
+                             max.overlaps = Inf, seed = 1, segment.colour = "#B5BDC2", segment.size = 0.3) +
+    ggplot2::scale_fill_manual(values = c("CCRIF SPC member" = DRM_COLOURS$primary, "Not a member" = "white"), name = NULL) +
+    ggplot2::scale_shape_manual(values = c("CCRIF SPC member" = 21, "Not a member" = 21), name = NULL) +
+    ggplot2::scale_x_continuous(limits = c(2, 7.2), breaks = 2:7) +
+    ggplot2::scale_y_continuous(limits = c(0, 5.5), breaks = 0:5) +
+    ggplot2::labs(
+      title    = "Countries with higher risk tend to have less insurance",
+      subtitle = "Premiums for all non-life insurance, latest year available (2017 to 2020)",
+      x = "Multi-hazard risk, baseline (0 to 10)", y = "Premiums, % of GDP",
+      caption = "Data: World Bank Global Financial Development Database (Swiss Re sigma); CCRIF SPC member list"
+    ) +
+    theme_drm()
+}
+
+# =============================================================================
+# Chart 8: Mangroves
+# =============================================================================
+
+#' Mangrove area in 2025 and net change since 2010
+#'
+#' @param scores_df data.frame from load_scores().
+#' @return A ggplot2 object.
+plot_nbs_drm <- function(scores_df) {
+  df <- scores_df |>
+    dplyr::filter(mangroves_mapped) |>
+    dplyr::mutate(
+      country = stats::reorder(country, mangrove_ha_2025),
+      change = dplyr::case_when(
+        !mangrove_change_clear ~ "No clear change",
+        mangrove_change_pct < 0 ~ "Loss", TRUE ~ "Gain"),
+      change = factor(change, levels = c("Loss", "No clear change", "Gain")),
+      label = paste0(scales::comma(mangrove_ha_2025, accuracy = 1), " ha",
+                     ifelse(mangrove_change_clear, sprintf(" (%+.0f%%)", mangrove_change_pct), ""))
+    )
+  ggplot2::ggplot(df, ggplot2::aes(x = mangrove_ha_2025, y = country)) +
+    ggplot2::geom_segment(ggplot2::aes(x = 10, xend = mangrove_ha_2025, yend = country),
+                          colour = "#C9D3D9", linewidth = 0.7) +
+    suppressWarnings(ggplot2::geom_point(
+      ggplot2::aes(colour = change, shape = change, text = paste0(country, "\n", label)), size = 3)) +
+    ggplot2::geom_text(ggplot2::aes(x = mangrove_ha_2025 * 1.45, label = label), size = 2.9, hjust = 0,
+                       colour = DRM_COLOURS$text) +
+    ggplot2::scale_x_log10(limits = c(10, 3e7), breaks = 10^(1:6), labels = scales::comma) +
+    ggplot2::scale_colour_manual(values = c("Loss" = DRM_COLOURS$danger, "No clear change" = DRM_COLOURS$accent,
+                                            "Gain" = "#2E7D32"), name = "Net change 2010 to 2025", drop = TRUE) +
+    ggplot2::scale_shape_manual(values = c("Loss" = 17, "No clear change" = 16, "Gain" = 15),
+                                name = "Net change 2010 to 2025", drop = TRUE) +
+    ggplot2::labs(
+      title    = "Mangrove area in 2025",
+      subtitle = "Logarithmic scale. A change is shown only if the published intervals of the two years do not overlap",
+      x = "Hectares", y = NULL,
+      caption = "Data: Global Mangrove Watch v4.1.12, area corrected"
     ) +
     theme_drm() +
-    ggplot2::labs(
-      title   = "Structural Protection Gap by Country",
-      caption = paste0(
-        "Area = log1p(structural gap USD M) \u2014 transformation applied to reduce ",
-        "extreme value compression"
-      )
-    )
+    ggplot2::theme(panel.grid.major.y = ggplot2::element_blank())
 }
-
-# =============================================================================
-# Chart 7: Sendai Heatmap
-# =============================================================================
-
-#' DRM Sendai heatmap: Targets E and G reporting status
-#'
-#' Tile heatmap showing each country's Sendai Framework reporting status for
-#' Target E (national and local DRR strategies) and Target G (EWS and
-#' early action). Countries are ordered by \code{ews_readiness_score}
-#' (ascending). Fill uses the DRM risk palette: Reported = low (teal),
-#' Partial = medium (amber), Not Reported = high (red).
-#'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{country}, \code{sendai_target_e},
-#'   \code{sendai_target_g}, \code{ews_readiness_score}.
-#' @return A ggplot2 object.
-plot_sendai_heatmap_drm <- function(scores_df) {
-  long <- scores_df |>
-    dplyr::select(country, sendai_target_e, sendai_target_g, ews_readiness_score) |>
-    dplyr::mutate(
-      `Target E\n(Strategies)` = dplyr::case_when(
-        sendai_target_e == "Reported" ~ "Reported",
-        sendai_target_e == "Partial"  ~ "Partial",
-        TRUE                          ~ "Not Reported"
-      ),
-      `Target G\n(EWS/Coop)` = dplyr::case_when(
-        sendai_target_g == "Reported" ~ "Reported",
-        sendai_target_g == "Partial"  ~ "Partial",
-        TRUE                          ~ "Not Reported"
-      )
-    ) |>
-    tidyr::pivot_longer(
-      cols      = c(`Target E\n(Strategies)`, `Target G\n(EWS/Coop)`),
-      names_to  = "target",
-      values_to = "status"
-    ) |>
-    dplyr::mutate(
-      status  = factor(status, levels = c("Reported", "Partial", "Not Reported")),
-      country = reorder(country, ews_readiness_score)
-    )
-
-  ggplot2::ggplot(long, ggplot2::aes(x = target, y = country, fill = status)) +
-    ggplot2::geom_tile(
-      ggplot2::aes(
-        text = paste0(country, "\n", gsub("\n", " ", as.character(target)),
-                      ": ", status)
-      ),
-      colour = "white", linewidth = 0.4
-    ) +
-    ggplot2::scale_fill_manual(
-      values = c(
-        "Reported"     = unname(RISK_PALETTE["low"]),
-        "Partial"      = unname(RISK_PALETTE["medium"]),
-        "Not Reported" = unname(RISK_PALETTE["high"])
-      ),
-      name = "Estimated Status"
-    ) +
-    ggplot2::labs(
-      title   = "Sendai Framework Alignment \u2014 Targets E & G",
-      x       = NULL,
-      y       = NULL,
-      caption = "Estimated from governance and risk scores \u2014 not UNDRR Sendai Monitor data"
-    ) +
-    theme_drm()
-}
-
-# =============================================================================
-# Chart 8: Protection Gap Projection
-# =============================================================================
-
-#' DRM protection gap projection line chart
-#'
-#' Projects protection gap (%) for the top-N countries by baseline protection
-#' gap under three climate scenarios (baseline, rcp45, rcp85) across three
-#' time horizons (2024, 2030, 2050). Projections are derived by applying
-#' scenario-specific multipliers to 2024 baseline protection gap values.
-#'
-#' Methodology note: Projections derived by applying scenario-specific
-#' multipliers to 2024 baseline protection gap values. Multiplier assumptions
-#' documented in methodology appendix.
-#'
-#' @param scores_df data.frame. scores_intermediate.csv loaded by caller.
-#'   Must contain columns: \code{country}, \code{protection_gap}.
-#' @param top_n    integer. Number of highest-gap countries to display.
-#'   Default \code{15}.
-#' @return A ggplot2 object.
-plot_protection_gap_drm <- function(scores_df, top_n = 15) {
-  multipliers <- list(
-    baseline_2024 = 1.00,
-    baseline_2030 = 1.05,
-    baseline_2050 = 1.12,
-    rcp45_2024    = 1.00,
-    rcp45_2030    = 1.08,
-    rcp45_2050    = 1.18,
-    rcp85_2024    = 1.00,
-    rcp85_2030    = 1.12,
-    rcp85_2050    = 1.28
-  )
-
-  top_countries <- scores_df |>
-    dplyr::arrange(dplyr::desc(protection_gap)) |>
-    dplyr::slice_head(n = top_n) |>
-    dplyr::pull(country)
-
-  df_top <- scores_df |>
-    dplyr::filter(country %in% top_countries) |>
-    dplyr::select(country, protection_gap)
-
-  rows <- lapply(names(multipliers), function(key) {
-    parts    <- strsplit(key, "_")[[1]]
-    scenario <- parts[1]
-    year     <- as.integer(parts[2])
-    mult     <- multipliers[[key]]
-    df_top |>
-      dplyr::mutate(
-        scenario       = scenario,
-        year           = year,
-        projected_gap  = pmin(protection_gap * mult, 1)
-      )
-  })
-
-  long <- dplyr::bind_rows(rows)
-
-  ggplot2::ggplot(
-    long,
-    ggplot2::aes(
-      x        = year,
-      y        = projected_gap,
-      colour   = country,
-      linetype = scenario,
-      group    = interaction(country, scenario),
-      text     = paste0(country, "\nScenario: ", scenario,
-                        "\nYear: ", year,
-                        "\nGap: ", round(projected_gap * 100, 1), "%")
-    )
-  ) +
-    ggplot2::geom_line(linewidth = 0.7) +
-    ggplot2::geom_point(size = 2.5, alpha = 0.85) +
-    ggplot2::scale_x_continuous(breaks = c(2024, 2030, 2050)) +
-    ggplot2::scale_y_continuous(labels = scales::label_percent(accuracy = 1)) +
-    ggplot2::scale_colour_viridis_d(name = "Country", option = "turbo", guide = "none") +
-    ggplot2::scale_linetype_manual(
-      values = c("baseline" = "solid", "rcp45" = "dashed", "rcp85" = "dotted"),
-      labels = c("baseline" = "Baseline", "rcp45" = "RCP 4.5", "rcp85" = "RCP 8.5"),
-      name   = "Scenario"
-    ) +
-    ggplot2::labs(
-      title   = "Protection Gap Projection by Scenario",
-      x       = "Year",
-      y       = "Protection Gap (%)",
-      caption = paste0(
-        "Source: Phase 3 Recovery Readiness module; Swiss Re sigma anchor 81%. ",
-        "Projections are scenario-multiplier estimates."
-      )
-    ) +
-    theme_drm()
-}
-
-# =============================================================================
-# Null-coalescing operator (used internally)
-# =============================================================================
-
-`%||%` <- function(a, b) if (!is.null(a)) a else b
