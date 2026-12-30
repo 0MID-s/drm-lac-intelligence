@@ -64,6 +64,14 @@ test_that("SCEN-02: the scenario change equals the published change in hazard an
   expect_equal(he45 - scored$hazard_exposure_score, scored$ha_change_rcp45_2050)
 })
 
+test_that("SCEN-02: taking out the constant conflict part inverts INFORM's own formula", {
+  # natural 6 -> 7 with a constant human part of 3 must give back 6 -> 7
+  ha <- function(natural) round(inverted_geo_mean(data.frame(n = natural, h = 3), c("n", "h")), 10)
+  expect_equal(scenario_without_conflict(6, ha(6), ha(7)), 7)
+  # the damped change is smaller than the change of the natural part alone
+  expect_lt(ha(7) - ha(6), 1)
+})
+
 test_that("SCEN-03: a country without projections has no scenario value", {
   expect_identical(scores_int$iso3[is.na(scores_int$risk_rcp85_2050)], "ATG")
   expect_identical(scores_int$iso3[is.na(scores_int$risk_rcp45_2050)], "ATG")
@@ -76,6 +84,8 @@ test_that("SENS-01: sensitivity_test() reports the committed values and is repro
   again <- round_scores(sensitivity_test(scored))
   expect_equal(as.data.frame(again), as.data.frame(sens))
   expect_true(all(sens$spearman > 0.90 & sens$spearman <= 1))
+  expect_true(all(sens$first == "HTI"))
+  expect_equal(sens$countries, ifelse(sens$kind == "scenario", 26, 27))
 })
 
 # ---------------------------------------------------------------------------
@@ -96,10 +106,10 @@ test_that("NBS-01: countries without mapped mangroves get no score", {
 
 test_that("NBS-02: a change inside the 95% intervals does not move the score", {
   bra <- scored[scored$iso3 == "BRA", ]
-  expect_false(bra$mangrove_change_significant)
+  expect_false(bra$mangrove_change_clear)
   expect_equal(bra$nbs_mangrove_score, 0.7 * 10 + 0.3 * 5)
   sur <- scored[scored$iso3 == "SUR", ]
-  expect_true(sur$mangrove_change_significant)
+  expect_true(sur$mangrove_change_clear)
   expect_lt(sur$nbs_mangrove_score, 0.7 * 10 * log10(sur$mangrove_ha_2025) / 6 + 0.3 * 5)
 })
 

@@ -103,8 +103,9 @@ build_master <- function(dir = here::here("data/raw")) {
     dplyr::left_join(dplyr::select(thinkhazard, iso3, thinkhazard_volcano = volcano), by = "iso3") |>
     dplyr::left_join(dplyr::select(volcano, iso3, n_volcanoes, max_vei), by = "iso3") |>
     dplyr::left_join(dplyr::transmute(inform_cc, iso3,
-      ha_change_rcp45_2050 = round(ha_rcp45_2050_const_pop - ha_baseline, 1),
-      ha_change_rcp85_2050 = round(ha_rcp85_2050_const_pop - ha_baseline, 1)), by = "iso3") |>
+      cc_ha_baseline   = ha_baseline,
+      cc_ha_rcp45_2050 = ha_rcp45_2050_const_pop,
+      cc_ha_rcp85_2050 = ha_rcp85_2050_const_pop), by = "iso3") |>
     dplyr::left_join(dplyr::select(social, iso3, social_protection_pct,
                                    social_protection_year = year), by = "iso3") |>
     dplyr::left_join(gmw, by = "iso3") |>

@@ -107,8 +107,12 @@ score_hazard <- function(lac) {
 #' Scenarios add the change in the hazard and exposure score that INFORM Climate Change
 #' publishes for 2050 with population held constant. Its climate-driven parts are river flood,
 #' coastal flood, drought, malaria and dengue. Cyclone wind, earthquake and volcanic hazard,
-#' vulnerability and coping capacity stay at their baseline values.
+#' vulnerability and coping capacity stay at their baseline values. The published score also
+#' holds a conflict part that its authors keep constant. It dampens the change; see
+#' scenario_without_conflict() and the scenario rows of sensitivity_test().
 score_risk <- function(lac) {
+  lac$ha_change_rcp45_2050 <- round(lac$cc_ha_rcp45_2050 - lac$cc_ha_baseline, 1)
+  lac$ha_change_rcp85_2050 <- round(lac$cc_ha_rcp85_2050 - lac$cc_ha_baseline, 1)
   he <- list(
     baseline   = lac$hazard_exposure_score,
     rcp45_2050 = pmin(pmax(lac$hazard_exposure_score + lac$ha_change_rcp45_2050, 0), 10),
@@ -122,21 +126,35 @@ score_risk <- function(lac) {
   lac
 }
 
+#' Hazard and exposure in a scenario with the constant conflict part taken out
+#'
+#' INFORM joins natural and human hazard as an equally weighted geometric mean of
+#' g(x) = (10 - x) / 10 * 9 + 1. With the human part constant, the ratio of g for the natural
+#' part alone is the square of the ratio for the published score.
+scenario_without_conflict <- function(hazard_exposure, cc_baseline, cc_scenario) {
+  g <- function(x) (10 - x) / 10 * 9 + 1
+  pmin(pmax((10 - g(hazard_exposure) * (g(cc_scenario) / g(cc_baseline))^2) / 9 * 10, 0), 10)
+}
+
 #' How far does the ranking depend on choices made in this project?
 #'
 #' 1. Hazard weights drawn at random within +/- `spread` of equal weights.
 #' 2. Named alternatives for the choices that are not taken from INFORM.
+#' 3. The two scenarios, as scored and with the conflict part taken out, for the countries
+#'    that have a projection.
+#' Every row is compared with the baseline.
 sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
   base <- lac$risk_baseline
   top5 <- lac$iso3[order(-base)][1:5]
   compare <- function(he, label, kind) {
-    r <- risk_formula(he, lac$vulnerability, lac$lack_coping_capacity)
+    r  <- risk_formula(he, lac$vulnerability, lac$lack_coping_capacity)
+    ok <- !is.na(r)
     dplyr::tibble(
-      kind = kind, test = label,
-      spearman = stats::cor(base, r, method = "spearman"),
+      kind = kind, test = label, countries = sum(ok),
+      spearman = stats::cor(base[ok], r[ok], method = "spearman"),
       top5_kept = sum(lac$iso3[order(-r)][1:5] %in% top5),
       first = lac$iso3[which.max(r)],
-      class_changes = sum(risk_class(r) != risk_class(base)))
+      class_changes = sum(risk_class(r[ok]) != risk_class(base[ok])))
   }
   set.seed(seed)
   draws <- dplyr::bind_rows(lapply(seq_len(n_draws), function(i) {
@@ -153,12 +171,22 @@ sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
     compare(inverted_geo_mean(alt_flood, HAZARD_COLS), "Flood = higher of river and coastal flood", "alternative"),
     compare(rowMeans(lac[HAZARD_COLS]), "Arithmetic mean of the five hazards", "alternative")
   )
+  he0 <- lac$hazard_exposure_score
+  scenarios <- dplyr::bind_rows(
+    compare(he0 + lac$ha_change_rcp45_2050, "RCP4.5, 2050", "scenario"),
+    compare(he0 + lac$ha_change_rcp85_2050, "RCP8.5, 2050", "scenario"),
+    compare(scenario_without_conflict(he0, lac$cc_ha_baseline, lac$cc_ha_rcp45_2050),
+            "RCP4.5, 2050, conflict part taken out", "scenario"),
+    compare(scenario_without_conflict(he0, lac$cc_ha_baseline, lac$cc_ha_rcp85_2050),
+            "RCP8.5, 2050, conflict part taken out", "scenario")
+  )
   dplyr::bind_rows(
     dplyr::summarise(draws, kind = "weights",
-      test = sprintf("Hazard weights +/- %.0f%%, %d draws (lowest value)", 100 * spread, n_draws),
-      spearman = min(spearman), top5_kept = min(top5_kept),
+      test = sprintf("Hazard weights +/- %.0f%%, %d draws (worst case)", 100 * spread, n_draws),
+      countries = min(countries), spearman = min(spearman), top5_kept = min(top5_kept),
       first = paste(unique(first), collapse = ", "), class_changes = max(class_changes)),
-    alternatives
+    alternatives,
+    scenarios
   )
 }
 
@@ -191,16 +219,18 @@ score_ews <- function(lac) {
 #'
 #' Extent: log10 of the mapped area in 2025; 1 ha = 0, 1,000,000 ha = 10.
 #' Trend: net change 2010-2025; -50% = 0, no change = 5, +50% = 10. A change counts only
-#' if the 95% intervals of the two years do not overlap; otherwise it is treated as zero.
+#' if the published 95% intervals of the two years do not overlap; otherwise it is treated as
+#' zero. The interval is the same percentage of the area in every country (-6.7% to +9.6%), so
+#' in practice net changes between about -15% and +17% are ignored.
 #' Countries without mapped mangroves get no score.
 score_nbs <- function(lac) {
   change <- lac$mangrove_ha_2025 / lac$mangrove_ha_2010 - 1
-  significant <- lac$mangrove_lo95_2025 > lac$mangrove_hi95_2010 |
+  clear <- lac$mangrove_lo95_2025 > lac$mangrove_hi95_2010 |
     lac$mangrove_hi95_2025 < lac$mangrove_lo95_2010
   lac$mangrove_change_pct <- 100 * change
-  lac$mangrove_change_significant <- significant
+  lac$mangrove_change_clear <- clear
   extent <- pmin(pmax(10 * log10(lac$mangrove_ha_2025) / 6, 0), 10)
-  trend  <- 10 * (pmin(pmax(ifelse(significant, change, 0), -0.5), 0.5) + 0.5)
+  trend  <- 10 * (pmin(pmax(ifelse(clear, change, 0), -0.5), 0.5) + 0.5)
   lac$nbs_mangrove_score <- 0.70 * extent + 0.30 * trend
   lac$nbs_tier <- factor(ifelse(lac$mangroves_mapped, as.character(tier3(lac$nbs_mangrove_score)),
                                 "No mapped mangroves"),
