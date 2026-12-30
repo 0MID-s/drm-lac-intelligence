@@ -97,6 +97,14 @@ test_that("SENS-02: the table names the countries that are High or above in each
   expect_setequal(Reduce(intersect, high), c("HTI", "HND", "GTM", "NIC", "VEN"))
 })
 
+test_that("SENS-03: the largest change is measured against the baseline", {
+  largest <- stats::setNames(sens$largest_change, sens$test)
+  rise    <- function(col) max(scores_int[[col]] - scores_int$risk_baseline, na.rm = TRUE)
+  expect_equal(largest[["RCP4.5, 2050"]], rise("risk_rcp45_2050"), tolerance = 1e-3)
+  expect_equal(largest[["RCP8.5, 2050"]], rise("risk_rcp85_2050"), tolerance = 1e-3)
+  expect_gt(largest[["RCP8.5, 2050, conflict part taken out"]], largest[["RCP8.5, 2050"]])
+})
+
 # ---------------------------------------------------------------------------
 # EWS / NBS / REC
 # ---------------------------------------------------------------------------

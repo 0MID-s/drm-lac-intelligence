@@ -60,3 +60,20 @@ test_that("report and README name the countries that are High in every sensitivi
   expect_setequal(named(in_md), always)
   expect_setequal(named(in_html), always)
 })
+
+test_that("report and README give the projected change under both methods", {
+  s   <- scores[!is.na(scores$risk_rcp85_2050) & scores$risk_rcp85_2050 > scores$risk_baseline, ]
+  g   <- function(x) (10 - x) / 10 * 9 + 1
+  alt <- (10 - g(s$hazard_exposure_score) * (g(s$cc_ha_rcp85_2050) / g(s$cc_ha_baseline))^2) / 9 * 10
+  largest_pub <- two(max(s$risk_rcp85_2050 - s$risk_baseline))
+  largest_alt <- two(max((alt * s$vulnerability * s$lack_coping_capacity)^(1 / 3) - s$risk_baseline))
+  offsets <- function(he) sum(he * (s$vulnerability - 0.5) <= s$hazard_exposure_score * s$vulnerability)
+  text <- gsub("\\s+", " ", xml2::xml_text(xml2::xml_find_first(page, "//main")))
+  expect_match(text, sprintf("Risk rises under RCP8.5 in %d countries.", nrow(s)), fixed = TRUE)
+  expect_match(text, sprintf("would offset the rise in %d of them.", offsets(s$hazard_exposure_rcp85_2050)), fixed = TRUE)
+  expect_match(text, sprintf("it would do so in only %d, and Haiti is not among them", offsets(alt)), fixed = TRUE)
+  expect_match(text, sprintf("the largest rise under RCP8.5 is %s points instead of %s", largest_alt, largest_pub), fixed = TRUE)
+  line <- grep("The projected change to 2050 is small", readme, value = TRUE)
+  expect_match(line, sprintf("at most %s points under RCP8.5", largest_pub), fixed = TRUE)
+  expect_match(line, sprintf("the largest rise is %s.", largest_alt), fixed = TRUE)
+})

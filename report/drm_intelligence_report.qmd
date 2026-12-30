@@ -56,9 +56,16 @@ moved <- function(s) {
   if (length(i) == 0) return("none")
   listing(paste0(scores$country[i], " (", a[i], " to ", b[i], ")"))
 }
-# Would half a point less vulnerability offset the published change under RCP8.5?
-he85      <- scores$hazard_exposure_rcp85_2050
-offset    <- he85 * (scores$vulnerability - 0.5) <= scores$hazard_exposure_score * scores$vulnerability
+# Would half a point less vulnerability offset the rise under RCP8.5? Counted only for countries
+# with a rise, as published and with the constant conflict part taken out.
+scoring <- new.env()
+sys.source(here::here("R/03_score.R"), envir = scoring)
+rises      <- which(chg85 > 0)
+offset     <- function(he) (he * (scores$vulnerability - 0.5) <= scores$hazard_exposure_score * scores$vulnerability)[rises]
+offset_pub <- offset(scores$hazard_exposure_rcp85_2050)
+offset_alt <- offset(scoring$scenario_without_conflict(scores$hazard_exposure_score, scores$cc_ha_baseline, scores$cc_ha_rcp85_2050))
+stopifnot(!offset_alt[scores$iso3[rises] == "HTI"])
+largest    <- stats::setNames(sens$largest_change, sens$test)
 caribbean <- dplyr::filter(scores, sub_region == "Caribbean")
 in_high   <- ranked$risk_class_baseline %in% c("High", "Very High")
 no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
@@ -81,7 +88,7 @@ Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.
 - **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High. `r N_word(length(always_high))` countries are High or above in every sensitivity test: `r listing(always_high)`.
 - **Haiti ranks first in every test.** In 1,000 random draws of the hazard weights (Â±20%), at least `r n_word(draws$top5_kept)` of the five highest-ranked countries stay in the top five.
 - **Hazard alone does not explain risk.** Haiti and Chile have almost the same hazard score (`r f1(at("HTI", "hazard_exposure_score"))` and `r f1(at("CHL", "hazard_exposure_score"))`), but their risk scores are `r f1(at("HTI", "risk_baseline"))` and `r f1(at("CHL", "risk_baseline"))`.
-- **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. This change covers flood, drought, malaria and dengue. It does not cover cyclone wind.
+- **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. The published score keeps a conflict part constant. Without that part the largest rises are `r f2(largest[["RCP4.5, 2050, conflict part taken out"]])` and `r f2(largest[["RCP8.5, 2050, conflict part taken out"]])`. The change covers flood, drought, malaria and dengue. It does not cover cyclone wind.
 - **`r N_word(length(no_e1))` countries have no score for their national disaster risk reduction strategy** in the Sendai Framework data used here. `r N_word(length(no_e1_hi))` of them are in the class High: `r listing(no_e1_hi)`.
 
 ::: {.callout-note appearance="simple"}
@@ -169,7 +176,7 @@ Four limits matter here:
 - **Cyclone wind is missing.** The Joint Research Centre left it out because its changes cannot be modelled with sufficient geographic accuracy [@jrc-brochure]. The gap matters most in the Caribbean, where cyclone is the highest of the four INFORM-based hazard scores in `r n_word(sum(caribbean$highest_scored_hazard == "Tropical cyclone"))` of `r n_word(nrow(caribbean))` countries.
 - **A change of zero does not mean no climate risk.** `r listing(scores$country[which(chg85 == 0)])` show no change. The method report notes that the resolution of the climate models exceeds the size of small island states, especially for drought [@jrc-method].
 - **Antigua and Barbuda is not in the dataset** and has no scenario value.
-- **The published score also holds a conflict part, which is kept constant and dampens the change.** With that part taken out, `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050, conflict part taken out"])` countries change class under RCP8.5 instead of `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050"])`: Haiti then just reaches Very High.
+- **The published score also holds a conflict part, which is kept constant and dampens the change.** With that part taken out, the largest rise under RCP8.5 is `r f2(largest[["RCP8.5, 2050, conflict part taken out"]])` points instead of `r f2(largest[["RCP8.5, 2050"]])`, and `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050, conflict part taken out"])` countries change class instead of `r n_word(sens$class_changes[sens$test == "RCP8.5, 2050"])`: Haiti then just reaches Very High.
 
 There is no value for 2030, because the dataset does not cover it.
 
@@ -263,7 +270,7 @@ The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015â
 # Conclusions
 
 1. **Haiti, Honduras and Guatemala stand out for social weakness more than for hazard.** Mexico and Colombia have higher hazard scores (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("COL", "hazard_exposure_score"))`, against `r f1(at("HTI", "hazard_exposure_score"))` to `r f1(at("GTM", "hazard_exposure_score"))`) but lower risk.
-2. **A modest cut in vulnerability would offset the projected change to 2050.** A vulnerability score lower by half a point would offset the change under RCP8.5 in `r sum(offset, na.rm = TRUE)` of `r sum(!is.na(offset))` countries. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
+2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Risk rises under RCP8.5 in `r length(rises)` countries. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
 3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score. Support for strategy and reporting should come before instruments that depend on them.
 4. **Insurance markets tend to be thinner where risk is higher.** Only `r n_word(sum(ranked$ccrif_member & in_high))` of the `r n_word(sum(in_high))` countries in the class High belong to the regional risk pool CCRIF SPC: `r listing(ranked$country[ranked$ccrif_member & in_high])`.
 
@@ -343,14 +350,15 @@ $$H = \frac{10}{9}\left[10 - \left(\prod_{i=1}^{5}\left(\frac{10 - h_i}{10}\cdot
 
 ```{r}
 #| label: tbl-sensitivity
-#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, the last column counts the countries that are High or above in every draw."
+#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, High or above counts the countries that are in these classes in every draw."
 sens |>
   dplyr::transmute(
     Test = test, Countries = countries, `Rank correlation` = formatC(spearman, format = "f", digits = 4),
     `Top five kept` = top5_kept, `Ranked first` = scores$country[match(first, scores$iso3)],
-    `Class changes` = class_changes, `High or above` = lengths(sens_high)
+    `Class changes` = class_changes, `High or above` = lengths(sens_high),
+    `Largest change, points` = f2(largest_change)
   ) |>
-  knitr::kable(align = "lrrrlrr")
+  knitr::kable(align = "lrrrlrrr")
 ```
 
 The ranking is stable. The classes are less so: leaving out volcanic hazard moves `r n_word(sens$class_changes[sens$test == "Volcanic hazard left out"])` countries to another class. The number of countries that are High or above therefore depends on the method. It is `r n_word(sum(in_high))` at baseline, `r n_word(length(sens_high[["Volcanic hazard left out"]]))` without volcanic hazard and `r n_word(length(sens_high[["Arithmetic mean of the five hazards"]]))` with an arithmetic mean. In some weight draws `r listing(drops)` falls below the limit. `r N_word(length(always_high))` countries are High or above in every test: `r listing(always_high)`.

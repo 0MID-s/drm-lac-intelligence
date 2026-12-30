@@ -29,7 +29,7 @@ Simple rules link the indices to three financing instruments: contingent credit,
 
 - Nine countries are in the class High; none is in the class Very High. Five of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala, Nicaragua and Venezuela.
 - Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the published ranking stays at 0.98 or higher.
-- The projected change to 2050 moves one country to another class: Suriname, from Low to Medium.
+- The projected change to 2050 is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. One country moves to another class: Suriname, from Low to Medium.
 - Seven countries have no E-1 score. Three of them (Honduras, Nicaragua and Venezuela) are in the class High.
 
 ## What the scores cannot say
