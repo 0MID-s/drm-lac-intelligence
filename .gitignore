@@ -22,3 +22,6 @@ dashboard/rsconnect/
 # OS / editor
 .DS_Store
 .env
+
+# Original downloads kept by R/01_fetch.R --refresh (address and checksum: data/raw/SOURCES.csv)
+data/raw/source/

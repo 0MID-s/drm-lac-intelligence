@@ -1,9 +1,19 @@
 # R/01_fetch.R — Data ingestion pipeline
-# Run from repo root: Rscript R/01_fetch.R
-# Sources: WDI, INFORM, EM-DAT, ThinkHazard, GMW
+# Run from repo root:
+#   Rscript R/01_fetch.R             checks that the committed raw files are present and complete
+#   Rscript R/01_fetch.R --refresh   downloads every source again and rewrites data/raw/*.csv
+#
+# Every value comes from a published dataset. There is no fallback: if a source cannot be
+# downloaded, if a fixed edition has changed, or if a country is missing where the source
+# should cover it, the script stops. Gaps in a source stay NA.
+#
+# Sources: INFORM Risk Index, INFORM Climate Change, ThinkHazard!, NOAA NCEI volcano databases,
+# Global Mangrove Watch, World Bank (WDI, WGI, GFDD), ILO, UN M49, CCRIF SPC.
+# Edition, address, licence, retrieval date and checksum of each: data/raw/SOURCES.csv
+#
+# --refresh needs the package readxl in addition to the packages in renv.lock.
 library(here)
 here::i_am("drm-lac-intelligence.Rproj")
-source(here::here("shared/R/utils.R"))
 
 # Canonical country list — DO NOT modify; downstream join key
 LAC_ISO3 <- c(
@@ -11,728 +21,430 @@ LAC_ISO3 <- c(
   "BLZ","CRI","GTM","HND","MEX","NIC","PAN","SLV",
   "ATG","BRB","DOM","GRD","HTI","JAM","LCA","TTO","VCT"
 )
-CARIBBEAN_SIDS <- c("ATG","BRB","GRD","HTI","JAM","LCA","TTO","VCT","DOM")
 
-# Provenance helper — apply to every output CSV
-# Per-source reliability values: WDI live=9, WDI synthetic=5,
-# INFORM live=8, INFORM synthetic=4, hand-typed estimates=4
-add_provenance <- function(df, source_name, reliability, is_synth) {
-  dplyr::mutate(df,
-    data_source      = source_name,
-    reliability_flag = as.integer(reliability),
-    is_synthetic     = as.logical(is_synth)
-  )
-}
-
-# ── Section 1: World Bank WDI ──────────────────────────────────────────────────
-
-# Synthetic WGI (governance) constants — World Bank WGI 2023 Report
-# Source: https://www.worldbank.org/en/publication/worldwide-governance-indicators
-# Cite: World Bank (2024). Worldwide Governance Indicators 2023.
-WGI_2023_CONSTANTS <- list(
-  ARG = list(gov_eff =  0.03, rule_of_law = -0.59),
-  BOL = list(gov_eff = -0.63, rule_of_law = -0.71),
-  BRA = list(gov_eff =  0.01, rule_of_law = -0.08),
-  CHL = list(gov_eff =  1.07, rule_of_law =  1.08),
-  COL = list(gov_eff =  0.09, rule_of_law = -0.44),
-  ECU = list(gov_eff = -0.31, rule_of_law = -0.60),
-  GUY = list(gov_eff = -0.27, rule_of_law = -0.37),
-  PER = list(gov_eff = -0.10, rule_of_law = -0.55),
-  SUR = list(gov_eff = -0.16, rule_of_law = -0.15),
-  VEN = list(gov_eff = -1.58, rule_of_law = -2.11),
-  BLZ = list(gov_eff = -0.24, rule_of_law = -0.03),
-  CRI = list(gov_eff =  0.50, rule_of_law =  0.49),
-  GTM = list(gov_eff = -0.49, rule_of_law = -0.95),
-  HND = list(gov_eff = -0.54, rule_of_law = -0.90),
-  MEX = list(gov_eff =  0.14, rule_of_law = -0.64),
-  NIC = list(gov_eff = -0.84, rule_of_law = -0.90),
-  PAN = list(gov_eff =  0.17, rule_of_law =  0.00),
-  SLV = list(gov_eff = -0.17, rule_of_law = -0.56),
-  ATG = list(gov_eff =  0.61, rule_of_law =  0.74),
-  BRB = list(gov_eff =  0.93, rule_of_law =  0.99),
-  DOM = list(gov_eff = -0.18, rule_of_law = -0.60),
-  GRD = list(gov_eff =  0.45, rule_of_law =  0.59),
-  HTI = list(gov_eff = -1.60, rule_of_law = -1.82),
-  JAM = list(gov_eff =  0.11, rule_of_law =  0.03),
-  LCA = list(gov_eff =  0.62, rule_of_law =  0.71),
-  TTO = list(gov_eff =  0.08, rule_of_law =  0.30),
-  VCT = list(gov_eff =  0.47, rule_of_law =  0.68)
+COUNTRY_NAMES <- c(
+  ARG = "Argentina",      BOL = "Bolivia",          BRA = "Brazil",
+  CHL = "Chile",          COL = "Colombia",         ECU = "Ecuador",
+  GUY = "Guyana",         PER = "Peru",             SUR = "Suriname",
+  VEN = "Venezuela",      BLZ = "Belize",           CRI = "Costa Rica",
+  GTM = "Guatemala",      HND = "Honduras",         MEX = "Mexico",
+  NIC = "Nicaragua",      PAN = "Panama",           SLV = "El Salvador",
+  ATG = "Antigua and Barbuda", BRB = "Barbados",    DOM = "Dominican Republic",
+  GRD = "Grenada",        HTI = "Haiti",            JAM = "Jamaica",
+  LCA = "Saint Lucia",    TTO = "Trinidad and Tobago",
+  VCT = "Saint Vincent and the Grenadines"
 )
 
-# Build synthetic WDI tibble anchored to published World Bank 2023 country pages
-# Source: https://data.worldbank.org (GDP/Pop); WGI 2023 for governance
-make_synthetic_wdi <- function() {
-  message("WDI: building synthetic fallback from World Bank 2023 published estimates")
-  wgi_df <- tibble::tibble(
-    iso3        = names(WGI_2023_CONSTANTS),
-    gov_eff     = vapply(WGI_2023_CONSTANTS, function(x) x$gov_eff, numeric(1)),
-    rule_of_law = vapply(WGI_2023_CONSTANTS, function(x) x$rule_of_law, numeric(1))
+RAW_FILES <- c(
+  "countries_lac.csv", "inform_lac.csv", "inform_cc_lac.csv", "thinkhazard_lac.csv",
+  "volcano_lac.csv", "gmw_lac.csv", "worldbank_lac.csv", "social_protection_lac.csv"
+)
+
+# ── Source register ───────────────────────────────────────────────────────────
+# sha256 is given for fixed editions only. APIs and web pages change, so their
+# checksum is recorded at download but not enforced.
+
+SOURCE_REGISTER <- tibble::tribble(
+  ~id, ~publisher, ~title, ~edition, ~url, ~licence, ~licence_url, ~sha256_fixed,
+  "inform", "INFORM / European Commission Joint Research Centre",
+  "INFORM Risk Index 2025", "2nd edition, v0.7.0, 31 March 2025",
+  "https://data.humdata.org/dataset/f5ec2ee7-8a1b-49b4-864b-70bdb582a022/resource/11a789fc-e9b3-48c6-b1e6-260959799220/download/inform_risk_2025_v070.xlsx",
+  "CC BY 4.0", "https://data.humdata.org/dataset/inform-risk-index",
+  "df5c7dec0a94876629509a3a369107dbe2f9a5f6567f803af9e2a05c88b02749",
+
+  "inform_cc", "European Commission Joint Research Centre (S. Marzi)",
+  "Projected Effects of Climate Change on Humanitarian Crisis within INFORM framework",
+  "Zenodo record 14537485, 20 December 2024, doi:10.5281/zenodo.14537485",
+  "https://zenodo.org/api/records/14537485/files/INFORM%20Climate%20Change%20Data.xlsx/content",
+  "CC BY 4.0", "https://zenodo.org/records/14537485",
+  "ca5030605134b4fab9e15b16ba8d0084249b2fa5a5d57258c9d6c9192c6d76b5",
+
+  "thinkhazard", "Global Facility for Disaster Reduction and Recovery (GFDRR)",
+  "ThinkHazard! country reports", "Version 2, data published 30 June 2020",
+  "https://thinkhazard.org/en/report/{code}.json",
+  "CC BY (classified hazard levels)", "https://thinkhazard.org/en/about", NA,
+
+  "volcano", "NOAA National Centers for Environmental Information",
+  "NCEI/WDS Global Significant Volcanic Eruptions Database and Volcano Locations Database",
+  "doi:10.7289/V5JW8BSH, as served on the retrieval date",
+  "https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/volcanolocs?page={page}",
+  "US federal government data, unrestricted access",
+  "https://www.ncei.noaa.gov/access/metadata/landing-page/bin/iso?id=gov.noaa.ngdc.mgg.hazards:G10147", NA,
+
+  "gmw", "Global Mangrove Watch, Aberystwyth University",
+  "Global Mangrove Watch annual time series, country statistics (area corrected)",
+  "v4.1.12, July 2026, Zenodo record 21346457",
+  "https://zenodo.org/api/records/21346457/files/gmw_v4_timeseries_4112_gmw_country_stats_corr_area_formatted.xlsx/content",
+  "CC BY 4.0", "https://zenodo.org/records/21346457",
+  "b658e27301dd70be1839efeeb84217d989dd16d297d51a2fd5a47e3a20e09fc6",
+
+  "worldbank", "World Bank",
+  "World Development Indicators, Worldwide Governance Indicators, Global Financial Development Database",
+  "API, latest value per country and indicator (year given per value)",
+  "https://api.worldbank.org/v2/country/{iso3}/indicator/{indicator}",
+  "CC BY 4.0", "https://datacatalog.worldbank.org/public-licenses", NA,
+
+  "ilo", "International Labour Organization",
+  "ILOSTAT, SDG indicator 1.3.1: population covered by at least one social protection benefit",
+  "Series SDG_0131_SEX_SOC_RT_A, latest year per country",
+  "https://rplumber.ilo.org/data/indicator/?id=SDG_0131_SEX_SOC_RT_A&format=.csv",
+  "CC BY 4.0", "https://www.ilo.org/rights-and-permissions", NA,
+
+  "m49", "United Nations Statistics Division",
+  "Standard country or area codes for statistical use (M49)", "As served on the retrieval date",
+  "https://unstats.un.org/unsd/methodology/m49/overview/",
+  "Classification only (region and SIDS membership)", "https://unstats.un.org/unsd/methodology/m49/", NA,
+
+  "ccrif", "CCRIF SPC", "Member countries", "As served on the retrieval date",
+  "https://www.ccrif.org/member-countries",
+  "Membership only", "https://www.ccrif.org/member-countries", NA
+)
+
+# ── Download helpers ──────────────────────────────────────────────────────────
+
+#' Download one file; stop on any failure or on an unexpected checksum
+download_source <- function(url, dest, sha256 = NA) {
+  dir.create(dirname(dest), recursive = TRUE, showWarnings = FALSE)
+  old <- options(timeout = 300, HTTPUserAgent = "Mozilla/5.0 (compatible; research-script/1.0)")
+  on.exit(options(old))
+  status <- tryCatch(
+    utils::download.file(url, dest, mode = "wb", quiet = TRUE, method = "libcurl"),
+    error = function(e) stop("Download failed: ", url, "\n", conditionMessage(e), call. = FALSE)
   )
-  # GDP (current USD) and population from World Bank 2023 country pages
-  gdp_pop <- tibble::tribble(
-    ~iso3,   ~gdp_usd,          ~pop_total,   ~life_exp,
-    "ARG",   632772000000,      45773884,     76.1,
-    "BOL",    44990000000,      12079472,     63.5,
-    "BRA",  2173158000000,     214326223,     72.8,
-    "CHL",   344735000000,      19629590,     79.5,
-    "COL",   343649000000,      51682692,     72.5,
-    "ECU",   118686000000,      18001000,     74.5,
-    "GUY",    14439000000,        804567,     65.2,
-    "PER",   242627000000,      33396698,     71.4,
-    "SUR",    3632000000,        618040,     71.0,
-    "VEN",   103067000000,      28838499,     72.1,
-    "BLZ",    2637000000,        441471,     72.9,
-    "CRI",    67598000000,       5212173,     80.1,
-    "GTM",    95001000000,      17109746,     72.9,
-    "HND",    34012000000,      10278345,     70.3,
-    "MEX",  1322494000000,     127504125,     70.2,
-    "NIC",    17026000000,       6948392,     74.1,
-    "PAN",    76529000000,       4337406,     78.5,
-    "SLV",    34016000000,       6364943,     73.5,
-    "ATG",    1820000000,         93219,     77.3,
-    "BRB",    5924000000,        281200,     78.9,
-    "DOM",   121298000000,      11117873,     73.2,
-    "GRD",    1255000000,        125438,     72.2,
-    "HTI",    19931000000,      11724764,     63.2,
-    "JAM",   17010000000,       2820436,     74.1,
-    "LCA",    2424000000,        178696,     74.7,
-    "TTO",   26237000000,       1531044,     71.9,
-    "VCT",    1028000000,        103698,     73.4
-  )
-  dplyr::left_join(gdp_pop, wgi_df, by = "iso3")
+  if (status != 0 || !file.exists(dest) || file.size(dest) == 0) {
+    stop("Download failed: ", url, call. = FALSE)
+  }
+  if (!is.na(sha256)) {
+    got <- digest::digest(file = dest, algo = "sha256")
+    if (!identical(got, sha256)) {
+      stop("The file at ", url, " is not the edition this project uses.\n",
+           "Expected sha256 ", sha256, "\nReceived sha256 ", got, call. = FALSE)
+    }
+  }
+  invisible(dest)
 }
 
-fetch_wdi <- function() {
-  message("WDI: attempting World Bank API fetch via wbstats...")
-  tryCatch({
-    suppressPackageStartupMessages(library(wbstats))
-    raw <- wbstats::wb_data(
-      indicator = c(
-        gdp_usd     = "NY.GDP.MKTP.CD",
-        pop_total   = "SP.POP.TOTL",
-        life_exp    = "SP.DYN.LE00.IN",
-        gov_eff     = "GE.EST",
-        rule_of_law = "RL.EST"
-      ),
-      country    = LAC_ISO3,
-      mrv        = 5,
-      return_wide = TRUE
-    )
-    message("WDI: API returned ", nrow(raw), " rows")
+#' Stop unless all 27 countries are present exactly once
+require_all_countries <- function(iso3, label) {
+  missing <- setdiff(LAC_ISO3, iso3)
+  if (length(missing) > 0) stop(label, ": missing ", paste(missing, collapse = ", "), call. = FALSE)
+  if (anyDuplicated(iso3)) stop(label, ": duplicated country rows", call. = FALSE)
+  invisible(TRUE)
+}
 
-    # Take most recent non-NA value per country per indicator
-    wdi_clean <- raw |>
-      dplyr::rename(iso3 = iso3c) |>
-      dplyr::group_by(iso3) |>
-      dplyr::summarise(
-        gdp_usd     = dplyr::last(na.omit(gdp_usd)),
-        pop_total   = dplyr::last(na.omit(pop_total)),
-        life_exp    = dplyr::last(na.omit(life_exp)),
-        gov_eff     = dplyr::last(na.omit(gov_eff)),
-        rule_of_law = dplyr::last(na.omit(rule_of_law)),
-        .groups     = "drop"
-      )
+register_row <- function(id) SOURCE_REGISTER[SOURCE_REGISTER$id == id, ]
 
-    # Fill governance if WGI came back all-NA (Pitfall 3 in RESEARCH.md)
-    if (all(is.na(wdi_clean$gov_eff)) || all(is.na(wdi_clean$rule_of_law))) {
-      message("WDI: WGI indicators empty — filling from 2023 WGI synthetic constants")
-      wgi_fill <- tibble::tibble(
-        iso3        = names(WGI_2023_CONSTANTS),
-        gov_eff_syn = vapply(WGI_2023_CONSTANTS, function(x) x$gov_eff, numeric(1)),
-        rl_syn      = vapply(WGI_2023_CONSTANTS, function(x) x$rule_of_law, numeric(1))
-      )
-      wdi_clean <- dplyr::left_join(wdi_clean, wgi_fill, by = "iso3") |>
-        dplyr::mutate(
-          gov_eff     = dplyr::if_else(is.na(gov_eff),     gov_eff_syn, gov_eff),
-          rule_of_law = dplyr::if_else(is.na(rule_of_law), rl_syn,      rule_of_law)
-        ) |>
-        dplyr::select(-gov_eff_syn, -rl_syn)
+#' Published text to number; the sources' own markers for "no data" become NA
+to_number <- function(x) {
+  x <- trimws(as.character(x))
+  x[x %in% c("", "x", "No data", "..", "NA")] <- NA
+  out <- suppressWarnings(as.numeric(x))
+  if (any(is.na(out) & !is.na(x))) {
+    stop("Unexpected text in a numeric column: ",
+         paste(unique(x[is.na(out) & !is.na(x)]), collapse = ", "), call. = FALSE)
+  }
+  out
+}
+
+# ── Section 1: Countries, UN region, SIDS list, CCRIF membership ──────────────
+
+# Address part used by ccrif.org for each member government in this study
+CCRIF_SLUGS <- c(
+  "antigua_barbuda" = "ATG", "barbados" = "BRB", "belize" = "BLZ", "el-salvador" = "SLV",
+  "grenada" = "GRD", "guatemala" = "GTM", "haiti" = "HTI", "jamaica" = "JAM",
+  "nicaragua" = "NIC", "panama" = "PAN", "st-lucia" = "LCA",
+  "st-vincent-grenadines" = "VCT", "trinidad-tobago" = "TTO"
+)
+CCRIF_OUTSIDE_STUDY <- c(
+  "anguilla", "bahamas", "bermuda", "british-virgin-islands", "cayman-islands", "dominica",
+  "montserrat", "st-kitts-nevis", "st-maarten", "turks-caicos-islands"
+)
+
+fetch_countries <- function(src_dir) {
+  m49_file <- download_source(register_row("m49")$url, file.path(src_dir, "m49.html"))
+  rows  <- xml2::xml_find_all(xml2::read_html(m49_file), "//tr[td]")
+  cells <- lapply(rows, function(r) trimws(xml2::xml_text(xml2::xml_find_all(r, "./td"))))
+  # Columns: 8 region within Latin America and the Caribbean, 10 M49 code, 12 ISO3, 15 SIDS
+  cells <- cells[vapply(cells, function(x) length(x) >= 15 && x[12] %in% LAC_ISO3, logical(1))]
+  m49 <- tibble::tibble(
+    iso3       = vapply(cells, `[`, character(1), 12),
+    m49_code   = vapply(cells, `[`, character(1), 10),
+    sub_region = vapply(cells, `[`, character(1), 8),
+    sids       = vapply(cells, `[`, character(1), 15) == "x"
+  ) |> dplyr::distinct(iso3, .keep_all = TRUE)
+  require_all_countries(m49$iso3, "UN M49")
+
+  ccrif_file <- download_source(register_row("ccrif")$url, file.path(src_dir, "ccrif_members.html"))
+  links <- xml2::xml_attr(xml2::xml_find_all(xml2::read_html(ccrif_file), "//a[@href]"), "href")
+  slugs <- unique(sub("[?#].*$", "", sub("^.*/membercountry/", "", grep("/membercountry/", links, value = TRUE))))
+  unknown <- setdiff(slugs, c(names(CCRIF_SLUGS), CCRIF_OUTSIDE_STUDY))
+  if (length(slugs) == 0 || length(unknown) > 0) {
+    stop("CCRIF member page has changed; unknown entries: ", paste(unknown, collapse = ", "), call. = FALSE)
+  }
+
+  tibble::tibble(iso3 = LAC_ISO3, country = unname(COUNTRY_NAMES[LAC_ISO3])) |>
+    dplyr::left_join(m49, by = "iso3") |>
+    dplyr::mutate(ccrif_member = iso3 %in% CCRIF_SLUGS[intersect(slugs, names(CCRIF_SLUGS))])
+}
+
+# ── Section 2: INFORM Risk Index ──────────────────────────────────────────────
+
+fetch_inform <- function(src_dir) {
+  reg  <- register_row("inform")
+  file <- download_source(reg$url, file.path(src_dir, "inform_risk_2025_v070.xlsx"), reg$sha256_fixed)
+
+  idx <- suppressMessages(readxl::read_excel(
+    file, sheet = "INFORM Risk 2025 (a-z)", skip = 1, col_types = "text")) |>
+    dplyr::filter(ISO3 %in% LAC_ISO3)
+  raw <- suppressMessages(readxl::read_excel(
+    file, sheet = "Indicator Data", skip = 1, col_types = "text"))
+  names(raw)[2] <- "ISO3"
+  raw <- dplyr::filter(raw, ISO3 %in% LAC_ISO3)
+
+  out <- tibble::tibble(
+    iso3                 = idx$ISO3,
+    inform_risk            = to_number(idx[["INFORM RISK"]]),
+    inform_risk_class      = idx[["RISK CLASS"]],
+    inform_hazard_exposure = to_number(idx[["HAZARD & EXPOSURE"]]),
+    inform_natural         = to_number(idx[["Natural"]]),
+    hz_earthquake          = to_number(idx[["Earthquake"]]),
+    hz_river_flood         = to_number(idx[["River Flood"]]),
+    hz_coastal_flood       = to_number(idx[["Coastal flood"]]),
+    hz_tropical_cyclone    = to_number(idx[["Tropical Cyclone"]]),
+    hz_drought             = to_number(idx[["Drought"]]),
+    hz_tsunami             = to_number(idx[["Tsunami"]]),
+    hz_epidemic            = to_number(idx[["Epidemic"]]),
+    vulnerability          = to_number(idx[["VULNERABILITY"]]),
+    lack_coping_capacity   = to_number(idx[["LACK OF COPING CAPACITY"]])
+  ) |>
+    dplyr::left_join(
+      tibble::tibble(iso3 = raw$ISO3, sendai_e1_score = round(to_number(raw[["SFM Indicator E-1 Score"]]), 4)),
+      by = "iso3") |>
+    dplyr::mutate(edition = "INFORM Risk Index 2025 v0.7.0")
+  require_all_countries(out$iso3, "INFORM Risk Index")
+  dplyr::arrange(out, match(iso3, LAC_ISO3))
+}
+
+# ── Section 3: INFORM Climate Change ──────────────────────────────────────────
+
+fetch_inform_cc <- function(src_dir) {
+  reg  <- register_row("inform_cc")
+  file <- download_source(reg$url, file.path(src_dir, "inform_climate_change_data.xlsx"), reg$sha256_fixed)
+  d <- readxl::read_excel(file, sheet = "Data") |> dplyr::filter(ISO3 %in% LAC_ISO3)
+  # The dataset covers 182 countries; a country it leaves out keeps NA
+  tibble::tibble(iso3 = LAC_ISO3) |>
+    dplyr::left_join(
+      dplyr::transmute(d,
+        iso3 = ISO3,
+        ha_baseline              = to_number(HA_baseline),
+        ha_rcp45_2050_const_pop  = to_number(HA_RCP45_ConstantPop),
+        ha_rcp85_2050_const_pop  = to_number(HA_RCP85_ConstantPop)),
+      by = "iso3")
+}
+
+# ── Section 4: ThinkHazard! ───────────────────────────────────────────────────
+
+# Country codes from the table that the ThinkHazard! method page links to (ADM0_TH.csv)
+THINKHAZARD_CODES_URL <-
+  "https://raw.githubusercontent.com/GFDRR/thinkhazardmethods/master/source/download/ADM0_TH.csv"
+THINKHAZARD_LEVELS <- c("HIG", "MED", "LOW", "VLO", "no-data")
+
+fetch_thinkhazard <- function(src_dir) {
+  code_file <- download_source(THINKHAZARD_CODES_URL, file.path(src_dir, "thinkhazard", "ADM0_TH.csv"))
+  codes <- utils::read.csv2(code_file, fileEncoding = "UTF-8-BOM", colClasses = "character")
+  codes <- codes[codes$ISO3166_a3 %in% LAC_ISO3, ]
+  require_all_countries(codes$ISO3166_a3, "ThinkHazard! code table")
+
+  purrr::map_dfr(LAC_ISO3, function(iso) {
+    code <- codes$ADM0_CODE[codes$ISO3166_a3 == iso]
+    file <- download_source(sub("{code}", code, register_row("thinkhazard")$url, fixed = TRUE),
+                            file.path(src_dir, "thinkhazard", paste0(iso, ".json")))
+    rep  <- jsonlite::fromJSON(file)
+    lev  <- stats::setNames(rep$hazardlevel$mnemonic, rep$hazardtype$mnemonic)
+    if (!all(lev %in% THINKHAZARD_LEVELS) || !"VA" %in% names(lev)) {
+      stop("ThinkHazard!: unexpected answer for ", iso, call. = FALSE)
     }
-
-    # Ensure all 27 LAC countries present (synthetic gap-fill for missing)
-    missing <- setdiff(LAC_ISO3, wdi_clean$iso3)
-    if (length(missing) > 0) {
-      message("WDI: filling ", length(missing), " missing countries from synthetic constants")
-      synth_all <- make_synthetic_wdi()
-      gap_rows  <- dplyr::filter(synth_all, iso3 %in% missing)
-      wdi_clean <- dplyr::bind_rows(wdi_clean, gap_rows)
-    }
-
-    add_provenance(wdi_clean, "WorldBank-WDI-API", 9, FALSE)
-
-  }, error = function(e) {
-    message("WDI: fetch failed (", conditionMessage(e), ") — using synthetic fallback")
-    synth <- make_synthetic_wdi()
-    add_provenance(synth, "WorldBank-WDI-synthetic", 5, TRUE)
+    tibble::tibble(iso3 = iso, adm0_code = code,
+                   river_flood = lev[["FL"]], coastal_flood = lev[["CF"]], earthquake = lev[["EQ"]],
+                   cyclone = lev[["CY"]], volcano = lev[["VA"]], water_scarcity = lev[["DG"]])
   })
 }
 
-wdi_out <- fetch_wdi()
-readr::write_csv(wdi_out, here::here("data/raw/wdi_lac.csv"), na = "")
-message("WDI: wrote ", nrow(wdi_out), " rows to data/raw/wdi_lac.csv")
+# ── Section 5: NOAA NCEI volcano records ──────────────────────────────────────
 
-# ── Section 2: INFORM Risk Index ───────────────────────────────────────────────
+# Spelling used by NOAA NCEI for the study countries that have at least one entry
+NOAA_NAMES <- c(
+  "Argentina" = "ARG", "Bolivia" = "BOL", "Chile" = "CHL", "Colombia" = "COL",
+  "Costa Rica" = "CRI", "Ecuador" = "ECU", "El Salvador" = "SLV", "Grenada" = "GRD",
+  "Guatemala" = "GTM", "Honduras" = "HND", "Mexico" = "MEX", "Nicaragua" = "NIC",
+  "Panama" = "PAN", "Peru" = "PER", "St. Lucia" = "LCA",
+  "St. Vincent & the Grenadines" = "VCT", "Trinidad" = "TTO"
+)
 
-# Synthetic INFORM fallback anchored to INFORM 2024 published scores
-# Source: https://drmkc.jrc.ec.europa.eu/inform-index (INFORM Risk 2024)
-# Cite: European Commission JRC — INFORM Risk Index 2024
-make_synthetic_inform <- function() {
-  message("INFORM: building synthetic fallback from INFORM 2024 published scores")
-  tibble::tribble(
-    ~iso3,   ~country,                   ~inform_risk_score,
-    "ARG",   "Argentina",                3.4,
-    "BOL",   "Bolivia",                  5.6,
-    "BRA",   "Brazil",                   4.3,
-    "CHL",   "Chile",                    3.9,
-    "COL",   "Colombia",                 5.7,
-    "ECU",   "Ecuador",                  5.2,
-    "GUY",   "Guyana",                   4.5,
-    "PER",   "Peru",                     5.5,
-    "SUR",   "Suriname",                 4.1,
-    "VEN",   "Venezuela",                6.1,
-    "BLZ",   "Belize",                   4.8,
-    "CRI",   "Costa Rica",               4.1,
-    "GTM",   "Guatemala",                6.2,
-    "HND",   "Honduras",                 6.4,
-    "MEX",   "Mexico",                   5.8,
-    "NIC",   "Nicaragua",                6.1,
-    "PAN",   "Panama",                   4.0,
-    "SLV",   "El Salvador",              5.9,
-    "ATG",   "Antigua and Barbuda",      4.2,
-    "BRB",   "Barbados",                 3.1,
-    "DOM",   "Dominican Republic",       5.4,
-    "GRD",   "Grenada",                  4.0,
-    "HTI",   "Haiti",                    8.5,
-    "JAM",   "Jamaica",                  5.2,
-    "LCA",   "Saint Lucia",              4.6,
-    "TTO",   "Trinidad and Tobago",      3.7,
-    "VCT",   "Saint Vincent",            4.8
-  )
+fetch_noaa_pages <- function(service, src_dir) {
+  base  <- sub("volcanolocs", service, register_row("volcano")$url, fixed = TRUE)
+  read1 <- function(p) {
+    file <- download_source(sub("{page}", p, base, fixed = TRUE),
+                            file.path(src_dir, "noaa", paste0(service, "_", p, ".json")))
+    jsonlite::fromJSON(file)
+  }
+  first <- read1(1)
+  pages <- c(list(first), lapply(seq_len(first$totalPages)[-1], read1))
+  out <- dplyr::bind_rows(lapply(pages, `[[`, "items"))
+  if (nrow(out) != first$totalItems) stop("NOAA ", service, ": incomplete download", call. = FALSE)
+  out
 }
 
-load_inform <- function() {
-  xlsx_path <- here::here("data/raw/inform_risk_raw.xlsx")
-  if (!file.exists(xlsx_path)) {
-    message("INFORM: XLSX not found at ", xlsx_path, " — using synthetic fallback")
-    inform_df <- make_synthetic_inform()
-    inform_df <- dplyr::mutate(
-      inform_df,
-      sids_reliability_flag = iso3 %in% CARIBBEAN_SIDS & inform_risk_score > 5
-    )
-    return(add_provenance(inform_df, "INFORM-synthetic", 4, TRUE))
-  }
+fetch_volcano <- function(src_dir) {
+  locs   <- fetch_noaa_pages("volcanolocs", src_dir)
+  events <- fetch_noaa_pages("volcanoes", src_dir)
+  unknown <- setdiff(names(NOAA_NAMES), locs$country)
+  if (length(unknown) > 0) stop("NOAA country spelling changed: ", paste(unknown, collapse = ", "), call. = FALSE)
 
-  message("INFORM: loading XLSX from ", xlsx_path)
-  # Try skip=1 first; if header row not found, try skip=2
-  raw <- tryCatch({
-    r <- readxl::read_xlsx(xlsx_path, sheet = 1, skip = 1)
-    # Check header row contains iso3 or country identifier
-    if (!any(c("iso3", "Iso3", "ISO3", "country", "Country") %in% names(r))) {
-      message("INFORM: skip=1 did not find header — trying skip=2")
-      readxl::read_xlsx(xlsx_path, sheet = 1, skip = 2)
-    } else {
-      r
+  locs   <- dplyr::filter(locs, country %in% names(NOAA_NAMES)) |>
+    dplyr::mutate(iso3 = NOAA_NAMES[country], mud = grepl("mud", morphology, ignore.case = TRUE))
+  mud_id <- locs$id[locs$mud]
+  events <- dplyr::filter(events, country %in% names(NOAA_NAMES), !volcanoLocationId %in% mud_id) |>
+    dplyr::mutate(iso3 = NOAA_NAMES[country])
+
+  n_volc <- dplyr::summarise(dplyr::group_by(locs, iso3),
+                             n_volcanoes = sum(!mud), n_mud_volcanoes = sum(mud))
+  n_evt  <- dplyr::summarise(dplyr::group_by(events, iso3),
+                             n_significant_eruptions = dplyr::n(),
+                             max_vei = if (all(is.na(vei))) NA_integer_ else max(vei, na.rm = TRUE),
+                             last_significant_eruption = max(year))
+  tibble::tibble(iso3 = LAC_ISO3) |>
+    dplyr::left_join(n_volc, by = "iso3") |>
+    dplyr::left_join(n_evt, by = "iso3") |>
+    dplyr::mutate(dplyr::across(c(n_volcanoes, n_mud_volcanoes, n_significant_eruptions),
+                                ~ dplyr::coalesce(.x, 0L)))
+}
+
+# ── Section 6: Global Mangrove Watch ──────────────────────────────────────────
+
+fetch_gmw <- function(src_dir) {
+  reg  <- register_row("gmw")
+  file <- download_source(reg$url, file.path(src_dir, "gmw_v4112_country_stats.xlsx"), reg$sha256_fixed)
+  get  <- function(sheet, prefix, years) {
+    readxl::read_excel(file, sheet = sheet) |>
+      dplyr::filter(iso %in% LAC_ISO3) |>
+      dplyr::select(iso3 = iso, dplyr::all_of(as.character(years))) |>
+      dplyr::mutate(dplyr::across(-iso3, to_number)) |>
+      dplyr::rename_with(~ paste0(prefix, .x), -iso3)
+  }
+  d <- get("Extent", "mangrove_ha_", c(1996, 2010, 2020, 2025)) |>
+    dplyr::left_join(get("lower95th", "mangrove_lo95_", c(2010, 2025)), by = "iso3") |>
+    dplyr::left_join(get("upper95th", "mangrove_hi95_", c(2010, 2025)), by = "iso3")
+  # A country without a row in the dataset has no mapped mangroves in any year
+  tibble::tibble(iso3 = LAC_ISO3) |>
+    dplyr::left_join(d, by = "iso3") |>
+    dplyr::mutate(mangroves_mapped = iso3 %in% d$iso3,
+                  dplyr::across(dplyr::where(is.numeric), ~ round(.x, 1)))
+}
+
+# ── Section 7: World Bank ─────────────────────────────────────────────────────
+
+WORLD_BANK_INDICATORS <- tibble::tribble(
+  ~variable,                 ~code,               ~db,
+  "gdp_usd",                 "NY.GDP.MKTP.CD",     2L,
+  "pop_total",               "SP.POP.TOTL",        2L,
+  "internet_users_pct",      "IT.NET.USER.ZS",     2L,
+  "mobile_subs_per_100",     "IT.CEL.SETS.P2",     2L,
+  "electricity_access_pct",  "EG.ELC.ACCS.ZS",     2L,
+  "gov_effectiveness",       "GOV_WGI_GE.EST",     3L,
+  "nonlife_premium_pct_gdp", "GFDD.DI.10",        32L
+)
+
+fetch_worldbank <- function(src_dir) {
+  purrr::pmap_dfr(WORLD_BANK_INDICATORS, function(variable, code, db) {
+    url <- paste0("https://api.worldbank.org/v2/country/", paste(LAC_ISO3, collapse = ";"),
+                  "/indicator/", code, "?format=json&per_page=5000&date=2010:2026&source=", db)
+    file <- download_source(url, file.path(src_dir, "worldbank", paste0(code, ".json")))
+    ans  <- jsonlite::fromJSON(file)
+    if (length(ans) < 2 || is.null(ans[[2]]) || ans[[1]]$pages != 1) {
+      stop("World Bank: no usable answer for ", code, call. = FALSE)
     }
-  }, error = function(e) {
-    message("INFORM: XLSX read failed (", conditionMessage(e), ") — using synthetic fallback")
-    return(NULL)
-  })
-
-  if (is.null(raw)) {
-    inform_df <- make_synthetic_inform()
-    inform_df <- dplyr::mutate(
-      inform_df,
-      sids_reliability_flag = iso3 %in% CARIBBEAN_SIDS & inform_risk_score > 5
-    )
-    return(add_provenance(inform_df, "INFORM-synthetic", 4, TRUE))
-  }
-
-  # Normalise column names to snake_case; find ISO3 column
-  names(raw) <- tolower(gsub("[^a-zA-Z0-9]", "_", names(raw)))
-  iso_col <- intersect(c("iso3", "iso_3", "country_iso3"), names(raw))
-
-  if (length(iso_col) == 0) {
-    message("INFORM: ISO3 column not identified after normalisation — using synthetic fallback")
-    inform_df <- make_synthetic_inform()
-    inform_df <- dplyr::mutate(
-      inform_df,
-      sids_reliability_flag = iso3 %in% CARIBBEAN_SIDS & inform_risk_score > 5
-    )
-    return(add_provenance(inform_df, "INFORM-synthetic", 4, TRUE))
-  }
-
-  iso_col <- iso_col[1]
-  names(raw)[names(raw) == iso_col] <- "iso3"
-
-  # Find risk score column — try several likely names
-  risk_col_candidates <- c("inform_risk", "risk", "inform_score", "total_risk")
-  risk_col <- intersect(risk_col_candidates, names(raw))
-
-  inform_filtered <- dplyr::filter(raw, iso3 %in% LAC_ISO3)
-
-  if (length(risk_col) > 0) {
-    names(inform_filtered)[names(inform_filtered) == risk_col[1]] <- "inform_risk_score"
-  } else {
-    # Can't find the risk column; use synthetic
-    message("INFORM: risk score column not found — using synthetic fallback")
-    inform_df <- make_synthetic_inform()
-    inform_df <- dplyr::mutate(
-      inform_df,
-      sids_reliability_flag = iso3 %in% CARIBBEAN_SIDS & inform_risk_score > 5
-    )
-    return(add_provenance(inform_df, "INFORM-synthetic", 4, TRUE))
-  }
-
-  inform_filtered <- dplyr::mutate(
-    inform_filtered,
-    sids_reliability_flag = iso3 %in% CARIBBEAN_SIDS & inform_risk_score > 5
-  )
-
-  add_provenance(inform_filtered, "INFORM-Risk-Mid-2025", 8, FALSE)
+    d <- tibble::tibble(iso3 = ans[[2]]$countryiso3code, year = as.integer(ans[[2]]$date),
+                        value = ans[[2]]$value, indicator_name = ans[[2]]$indicator$value) |>
+      dplyr::filter(!is.na(value)) |>
+      dplyr::slice_max(year, n = 1, by = iso3)
+    require_all_countries(d$iso3, paste("World Bank", code))
+    dplyr::transmute(d, iso3, variable = variable, value, year, indicator_code = code, indicator_name,
+                     database_updated = ans[[1]]$lastupdated)
+  }) |>
+    dplyr::arrange(match(variable, WORLD_BANK_INDICATORS$variable), match(iso3, LAC_ISO3))
 }
 
-inform_out <- load_inform()
-readr::write_csv(inform_out, here::here("data/raw/inform_lac.csv"), na = "")
-message("INFORM: wrote ", nrow(inform_out), " rows to data/raw/inform_lac.csv")
+# ── Section 8: ILO social protection coverage ─────────────────────────────────
 
-# ── Section 3: Disaster Loss Estimates (typed by hand) ─────────────────────────
-# Approximate figures typed by hand. They have not been traced to EM-DAT or to the
-# UNDRR Global Assessment Report, so every row is marked is_synthetic = TRUE.
-# Known problems (checked 2026-12-28):
-#   Haiti: 316,000 deaths is the Haitian government's figure for the 2010 earthquake.
-#   CRED, which runs EM-DAT, listed 222,570 (cred.be, CredCrunch23.pdf).
-#   Mexico: the 9,500 deaths are from 1985, before the 1990-2022 period starts.
-# To replace them: register at https://www.emdat.be and export country totals.
-# Credit: EM-DAT project (2023), CRED / UCLouvain, Brussels, Belgium, www.emdat.be
-
-make_emdat_lac <- function(wdi_data) {
-  message("Disaster losses: using hand-typed estimates (not traced to EM-DAT)")
-
-  # Country-level loss estimates, typed by hand
-  # total_deaths_1990_2022: approximate deaths
-  # total_losses_usd_m: economic losses in millions USD (intermediate — dropped before write)
-  emdat_raw <- tibble::tribble(
-    ~iso3,  ~country,                 ~hazard_type, ~total_deaths_1990_2022, ~total_losses_usd_m,
-    # Haiti — 2010 earthquake dominates (estimate: 316,000 deaths; $7.8B losses)
-    "HTI",  "Haiti",                  "EQ",          316000L,                  7804,
-    # Brazil — flooding (estimate: 2,800 deaths; $15B losses incl. 2011 megaflood)
-    "BRA",  "Brazil",                 "FL",            2800L,                 15000,
-    # Mexico — earthquakes (1985: 9,500 deaths; $5.2B losses)
-    "MEX",  "Mexico",                 "EQ",            9500L,                  5200,
-    # Dominican Republic — tropical cyclones (estimate: 2,200 deaths; $3.5B)
-    "DOM",  "Dominican Republic",     "TC",            2200L,                  3500,
-    # Guatemala — flooding/landslides (estimate: 3,200 deaths; $2.1B)
-    "GTM",  "Guatemala",              "FL",            3200L,                  2100,
-    # Chile — earthquakes (estimate: 700 deaths incl. 2010 Maule; $30B losses)
-    "CHL",  "Chile",                  "EQ",             700L,                 30000,
-    # Colombia — flooding and landslides (estimate: 4,100 deaths; $6.3B)
-    "COL",  "Colombia",               "FL",            4100L,                  6300,
-    # Venezuela — flooding (estimate: 1,400 deaths; $1.8B)
-    "VEN",  "Venezuela",              "FL",            1400L,                  1800,
-    # Honduras — hurricanes Mitch+Eta+Iota (estimate: 7,000 deaths; $3.8B)
-    "HND",  "Honduras",               "TC",            7000L,                  3800,
-    # Nicaragua — hurricane Mitch (estimate: 3,000 deaths; $1.5B)
-    "NIC",  "Nicaragua",              "TC",            3000L,                  1500,
-    # Peru — earthquake+El Nino floods (estimate: 3,500 deaths; $3.2B)
-    "PER",  "Peru",                   "FL",            3500L,                  3200,
-    # El Salvador — earthquakes 2001 (estimate: 1,100 deaths; $1.6B)
-    "SLV",  "El Salvador",            "EQ",            1100L,                  1600,
-    # Ecuador — earthquakes+floods (estimate: 1,800 deaths; $3.4B)
-    "ECU",  "Ecuador",                "EQ",            1800L,                  3400,
-    # Argentina — droughts and floods (estimate: 800 deaths; $5.8B)
-    "ARG",  "Argentina",              "FL",             800L,                  5800,
-    # Bolivia — flooding (estimate: 1,200 deaths; $1.1B)
-    "BOL",  "Bolivia",                "FL",            1200L,                  1100,
-    # Panama — flooding (estimate: 150 deaths; $0.5B)
-    "PAN",  "Panama",                 "FL",             150L,                   500,
-    # Costa Rica — flooding and earthquakes (estimate: 350 deaths; $1.2B)
-    "CRI",  "Costa Rica",             "FL",             350L,                  1200,
-    # Jamaica — hurricanes (estimate: 180 deaths; $0.8B)
-    "JAM",  "Jamaica",                "TC",             180L,                   800,
-    # Cuba — hurricanes (estimate: 400 deaths; $4.0B) — not in LAC_ISO3 list
-    # Trinidad and Tobago — flooding (estimate: 80 deaths; $0.3B)
-    "TTO",  "Trinidad and Tobago",    "FL",              80L,                   300,
-    # Belize — hurricanes (estimate: 95 deaths; $0.4B)
-    "BLZ",  "Belize",                 "TC",              95L,                   400,
-    # Guyana — flooding (estimate: 70 deaths; $0.2B)
-    "GUY",  "Guyana",                 "FL",              70L,                   200,
-    # Suriname — flooding (estimate: 30 deaths; $0.1B)
-    "SUR",  "Suriname",               "FL",              30L,                   100,
-    # Antigua and Barbuda — hurricanes (estimate: 15 deaths; $0.3B)
-    "ATG",  "Antigua and Barbuda",    "TC",              15L,                   300,
-    # Barbados — hurricanes (estimate: 5 deaths; $0.1B)
-    "BRB",  "Barbados",               "TC",               5L,                   100,
-    # Grenada — Hurricane Ivan 2004 (estimate: 39 deaths; $0.9B)
-    "GRD",  "Grenada",                "TC",              39L,                   900,
-    # Saint Lucia — hurricanes and flooding (estimate: 20 deaths; $0.2B)
-    "LCA",  "Saint Lucia",            "TC",              20L,                   200,
-    # Saint Vincent — La Soufriere 2021 + storms (estimate: 10 deaths; $0.1B)
-    "VCT",  "Saint Vincent",          "VO",              10L,                   100
-  )
-
-  # Normalisation: join with WDI to get pop_total and gdp_usd
-  # CRITICAL: WDI must be fetched first (Pitfall 4 in RESEARCH.md)
-  wdi_join <- dplyr::select(wdi_data, iso3, pop_total, gdp_usd)
-
-  emdat_norm <- dplyr::left_join(emdat_raw, wdi_join, by = "iso3") |>
-    dplyr::mutate(
-      # losses_per_100k_pop = (total_deaths / population) * 100,000
-      losses_per_100k_pop = (total_deaths_1990_2022 / pop_total) * 100000,
-      # losses_pct_gdp = losses in USD / GDP in USD (both in millions then ratio)
-      losses_pct_gdp = total_losses_usd_m / (gdp_usd / 1e6)
-    ) |>
-    # Drop total_losses_usd_m BEFORE writing — must not appear in CSV
-    dplyr::select(-total_losses_usd_m, -pop_total, -gdp_usd)
-
-  add_provenance(emdat_norm, "Hand-typed estimate (not traced to EM-DAT)", 4, TRUE)
+fetch_social_protection <- function(src_dir) {
+  file <- download_source(register_row("ilo")$url, file.path(src_dir, "ilostat_sdg_0131.csv"))
+  d <- readr::read_csv(file, show_col_types = FALSE) |>
+    dplyr::filter(ref_area %in% LAC_ISO3, sex == "SEX_T", classif1 == "SOC_CONTIG_TOTAL",
+                  !is.na(obs_value)) |>
+    dplyr::slice_max(time, n = 1, by = ref_area) |>
+    dplyr::transmute(iso3 = ref_area, social_protection_pct = obs_value, year = as.integer(time),
+                     ilo_source_code = source)
+  require_all_countries(d$iso3, "ILO social protection")
+  dplyr::arrange(d, match(iso3, LAC_ISO3))
 }
 
-emdat_out <- make_emdat_lac(wdi_out)
-readr::write_csv(emdat_out, here::here("data/raw/emdat_lac.csv"), na = "")
-message("EM-DAT: wrote ", nrow(emdat_out), " rows to data/raw/emdat_lac.csv")
+# ── Refresh and check ─────────────────────────────────────────────────────────
 
-# ── Section 4: ThinkHazard Hazard Levels ──────────────────────────────────────
-# Source: ThinkHazard (thinkhazard.org) — GFDRR/World Bank hazard classification tool
-# Synthetic path is PRIMARY per CONTEXT.md decision — API reliability unverified
-# Cite: GFDRR (2024). ThinkHazard! Country risk profiles. thinkhazard.org
-
-# ThinkHazard division codes (iso3 → numeric division ID)
-# Derived from thinkhazard.org country URL patterns (MEDIUM confidence)
-LAC_DIVISION_CODES <- c(
-  HTI=191L, JAM=213L, DOM=131L, MEX=262L, BRA=65L,  COL=101L,
-  PER=303L, ARG=23L,  CHL=87L,  BOL=57L,  ECU=136L, GTM=184L,
-  HND=194L, NIC=281L, CRI=107L, PAN=298L, SLV=140L, VEN=383L,
-  GUY=188L, SUR=352L, TTO=370L, BRB=61L,  ATG=19L,  LCA=234L,
-  VCT=375L, GRD=183L, BLZ=56L
+FETCHERS <- list(
+  "countries_lac.csv"         = list(fun = fetch_countries,         ids = c("m49", "ccrif")),
+  "inform_lac.csv"            = list(fun = fetch_inform,            ids = "inform"),
+  "inform_cc_lac.csv"         = list(fun = fetch_inform_cc,         ids = "inform_cc"),
+  "thinkhazard_lac.csv"       = list(fun = fetch_thinkhazard,       ids = "thinkhazard"),
+  "volcano_lac.csv"           = list(fun = fetch_volcano,           ids = "volcano"),
+  "gmw_lac.csv"               = list(fun = fetch_gmw,               ids = "gmw"),
+  "worldbank_lac.csv"         = list(fun = fetch_worldbank,         ids = "worldbank"),
+  "social_protection_lac.csv" = list(fun = fetch_social_protection, ids = "ilo")
 )
 
-# Synthetic ThinkHazard table — anchored to thinkhazard.org published country pages (2024)
-# Hazard types: EQ=Earthquake, FL=Flood, CY=Cyclone, VO=Volcano, LS=Landslide, DR=Drought
-# Hazard levels: VLO=Very Low, LOW=Low, MED=Medium, HIG=High
-THINKHAZARD_SYNTHETIC <- tibble::tribble(
-  ~iso3,  ~country,                   ~hazard_type, ~hazard_level,
-  # Haiti — highest multi-hazard risk in LAC (thinkhazard.org/en/report/191)
-  "HTI",  "Haiti",                    "EQ",          "HIG",
-  "HTI",  "Haiti",                    "FL",          "HIG",
-  "HTI",  "Haiti",                    "CY",          "HIG",
-  "HTI",  "Haiti",                    "VO",          "LOW",
-  "HTI",  "Haiti",                    "LS",          "HIG",
-  "HTI",  "Haiti",                    "DR",          "MED",
-  # Guatemala — EQ+VO+FL high hazard (thinkhazard.org/en/report/184)
-  "GTM",  "Guatemala",                "EQ",          "HIG",
-  "GTM",  "Guatemala",                "FL",          "HIG",
-  "GTM",  "Guatemala",                "CY",          "MED",
-  "GTM",  "Guatemala",                "VO",          "HIG",
-  "GTM",  "Guatemala",                "LS",          "HIG",
-  "GTM",  "Guatemala",                "DR",          "MED",
-  # Mexico — CY+EQ high (thinkhazard.org/en/report/262)
-  "MEX",  "Mexico",                   "EQ",          "MED",
-  "MEX",  "Mexico",                   "FL",          "MED",
-  "MEX",  "Mexico",                   "CY",          "HIG",
-  "MEX",  "Mexico",                   "VO",          "MED",
-  "MEX",  "Mexico",                   "LS",          "MED",
-  "MEX",  "Mexico",                   "DR",          "MED",
-  # Brazil — FL medium dominates (thinkhazard.org/en/report/65)
-  "BRA",  "Brazil",                   "EQ",          "LOW",
-  "BRA",  "Brazil",                   "FL",          "MED",
-  "BRA",  "Brazil",                   "CY",          "LOW",
-  "BRA",  "Brazil",                   "VO",          "VLO",
-  "BRA",  "Brazil",                   "LS",          "LOW",
-  "BRA",  "Brazil",                   "DR",          "MED",
-  # Chile — EQ high (Andean subduction) (thinkhazard.org/en/report/87)
-  "CHL",  "Chile",                    "EQ",          "HIG",
-  "CHL",  "Chile",                    "FL",          "MED",
-  "CHL",  "Chile",                    "CY",          "VLO",
-  "CHL",  "Chile",                    "VO",          "MED",
-  "CHL",  "Chile",                    "LS",          "MED",
-  "CHL",  "Chile",                    "DR",          "MED",
-  # Jamaica — CY+EQ medium (thinkhazard.org/en/report/213)
-  "JAM",  "Jamaica",                  "EQ",          "MED",
-  "JAM",  "Jamaica",                  "FL",          "MED",
-  "JAM",  "Jamaica",                  "CY",          "HIG",
-  "JAM",  "Jamaica",                  "VO",          "VLO",
-  "JAM",  "Jamaica",                  "LS",          "MED",
-  "JAM",  "Jamaica",                  "DR",          "LOW",
-  # Colombia — EQ+VO+FL (thinkhazard.org/en/report/101)
-  "COL",  "Colombia",                 "EQ",          "HIG",
-  "COL",  "Colombia",                 "FL",          "HIG",
-  "COL",  "Colombia",                 "CY",          "LOW",
-  "COL",  "Colombia",                 "VO",          "HIG",
-  "COL",  "Colombia",                 "LS",          "HIG",
-  "COL",  "Colombia",                 "DR",          "MED",
-  # Ecuador — EQ+VO high (thinkhazard.org/en/report/136)
-  "ECU",  "Ecuador",                  "EQ",          "HIG",
-  "ECU",  "Ecuador",                  "FL",          "MED",
-  "ECU",  "Ecuador",                  "CY",          "LOW",
-  "ECU",  "Ecuador",                  "VO",          "HIG",
-  "ECU",  "Ecuador",                  "LS",          "HIG",
-  "ECU",  "Ecuador",                  "DR",          "MED",
-  # Peru — EQ+LS high (thinkhazard.org/en/report/303)
-  "PER",  "Peru",                     "EQ",          "HIG",
-  "PER",  "Peru",                     "FL",          "MED",
-  "PER",  "Peru",                     "CY",          "LOW",
-  "PER",  "Peru",                     "VO",          "MED",
-  "PER",  "Peru",                     "LS",          "HIG",
-  "PER",  "Peru",                     "DR",          "MED",
-  # Argentina — FL+DR medium (thinkhazard.org/en/report/23)
-  "ARG",  "Argentina",                "EQ",          "MED",
-  "ARG",  "Argentina",                "FL",          "MED",
-  "ARG",  "Argentina",                "CY",          "LOW",
-  "ARG",  "Argentina",                "VO",          "LOW",
-  "ARG",  "Argentina",                "LS",          "LOW",
-  "ARG",  "Argentina",                "DR",          "MED",
-  # Bolivia — FL+LS (landlocked) (thinkhazard.org/en/report/57)
-  "BOL",  "Bolivia",                  "EQ",          "MED",
-  "BOL",  "Bolivia",                  "FL",          "MED",
-  "BOL",  "Bolivia",                  "CY",          "VLO",
-  "BOL",  "Bolivia",                  "VO",          "LOW",
-  "BOL",  "Bolivia",                  "LS",          "MED",
-  "BOL",  "Bolivia",                  "DR",          "MED",
-  # Honduras — CY+FL high (thinkhazard.org/en/report/194)
-  "HND",  "Honduras",                 "EQ",          "MED",
-  "HND",  "Honduras",                 "FL",          "HIG",
-  "HND",  "Honduras",                 "CY",          "HIG",
-  "HND",  "Honduras",                 "VO",          "LOW",
-  "HND",  "Honduras",                 "LS",          "HIG",
-  "HND",  "Honduras",                 "DR",          "MED",
-  # Nicaragua — CY+EQ medium-high (thinkhazard.org/en/report/281)
-  "NIC",  "Nicaragua",                "EQ",          "MED",
-  "NIC",  "Nicaragua",                "FL",          "HIG",
-  "NIC",  "Nicaragua",                "CY",          "HIG",
-  "NIC",  "Nicaragua",                "VO",          "MED",
-  "NIC",  "Nicaragua",                "LS",          "MED",
-  "NIC",  "Nicaragua",                "DR",          "MED",
-  # Costa Rica — EQ+VO+FL (thinkhazard.org/en/report/107)
-  "CRI",  "Costa Rica",               "EQ",          "HIG",
-  "CRI",  "Costa Rica",               "FL",          "HIG",
-  "CRI",  "Costa Rica",               "CY",          "LOW",
-  "CRI",  "Costa Rica",               "VO",          "MED",
-  "CRI",  "Costa Rica",               "LS",          "HIG",
-  "CRI",  "Costa Rica",               "DR",          "LOW",
-  # Panama — FL medium (thinkhazard.org/en/report/298)
-  "PAN",  "Panama",                   "EQ",          "MED",
-  "PAN",  "Panama",                   "FL",          "HIG",
-  "PAN",  "Panama",                   "CY",          "LOW",
-  "PAN",  "Panama",                   "VO",          "LOW",
-  "PAN",  "Panama",                   "LS",          "MED",
-  "PAN",  "Panama",                   "DR",          "LOW",
-  # El Salvador — EQ+VO high (thinkhazard.org/en/report/140)
-  "SLV",  "El Salvador",              "EQ",          "HIG",
-  "SLV",  "El Salvador",              "FL",          "HIG",
-  "SLV",  "El Salvador",              "CY",          "MED",
-  "SLV",  "El Salvador",              "VO",          "HIG",
-  "SLV",  "El Salvador",              "LS",          "HIG",
-  "SLV",  "El Salvador",              "DR",          "MED",
-  # Venezuela — FL+EQ (thinkhazard.org/en/report/383)
-  "VEN",  "Venezuela",                "EQ",          "MED",
-  "VEN",  "Venezuela",                "FL",          "MED",
-  "VEN",  "Venezuela",                "CY",          "LOW",
-  "VEN",  "Venezuela",                "VO",          "LOW",
-  "VEN",  "Venezuela",                "LS",          "MED",
-  "VEN",  "Venezuela",                "DR",          "MED",
-  # Guyana — FL medium (thinkhazard.org/en/report/188)
-  "GUY",  "Guyana",                   "EQ",          "LOW",
-  "GUY",  "Guyana",                   "FL",          "MED",
-  "GUY",  "Guyana",                   "CY",          "MED",
-  "GUY",  "Guyana",                   "VO",          "VLO",
-  "GUY",  "Guyana",                   "LS",          "LOW",
-  "GUY",  "Guyana",                   "DR",          "MED",
-  # Suriname — FL medium (thinkhazard.org/en/report/352)
-  "SUR",  "Suriname",                 "EQ",          "LOW",
-  "SUR",  "Suriname",                 "FL",          "MED",
-  "SUR",  "Suriname",                 "CY",          "MED",
-  "SUR",  "Suriname",                 "VO",          "VLO",
-  "SUR",  "Suriname",                 "LS",          "LOW",
-  "SUR",  "Suriname",                 "DR",          "MED",
-  # Trinidad and Tobago — EQ+FL (thinkhazard.org/en/report/370)
-  "TTO",  "Trinidad and Tobago",      "EQ",          "MED",
-  "TTO",  "Trinidad and Tobago",      "FL",          "MED",
-  "TTO",  "Trinidad and Tobago",      "CY",          "MED",
-  "TTO",  "Trinidad and Tobago",      "VO",          "LOW",
-  "TTO",  "Trinidad and Tobago",      "LS",          "MED",
-  "TTO",  "Trinidad and Tobago",      "DR",          "LOW",
-  # Barbados — CY medium (thinkhazard.org/en/report/61)
-  "BRB",  "Barbados",                 "EQ",          "LOW",
-  "BRB",  "Barbados",                 "FL",          "MED",
-  "BRB",  "Barbados",                 "CY",          "HIG",
-  "BRB",  "Barbados",                 "VO",          "VLO",
-  "BRB",  "Barbados",                 "LS",          "LOW",
-  "BRB",  "Barbados",                 "DR",          "MED",
-  # Antigua and Barbuda — CY high (thinkhazard.org/en/report/19)
-  "ATG",  "Antigua and Barbuda",      "EQ",          "LOW",
-  "ATG",  "Antigua and Barbuda",      "FL",          "MED",
-  "ATG",  "Antigua and Barbuda",      "CY",          "HIG",
-  "ATG",  "Antigua and Barbuda",      "VO",          "LOW",
-  "ATG",  "Antigua and Barbuda",      "LS",          "LOW",
-  "ATG",  "Antigua and Barbuda",      "DR",          "MED",
-  # Saint Lucia — CY high (thinkhazard.org/en/report/234)
-  "LCA",  "Saint Lucia",              "EQ",          "MED",
-  "LCA",  "Saint Lucia",              "FL",          "MED",
-  "LCA",  "Saint Lucia",              "CY",          "HIG",
-  "LCA",  "Saint Lucia",              "VO",          "MED",
-  "LCA",  "Saint Lucia",              "LS",          "MED",
-  "LCA",  "Saint Lucia",              "DR",          "LOW",
-  # Saint Vincent — CY+VO (thinkhazard.org/en/report/375)
-  "VCT",  "Saint Vincent",            "EQ",          "MED",
-  "VCT",  "Saint Vincent",            "FL",          "MED",
-  "VCT",  "Saint Vincent",            "CY",          "HIG",
-  "VCT",  "Saint Vincent",            "VO",          "HIG",
-  "VCT",  "Saint Vincent",            "LS",          "MED",
-  "VCT",  "Saint Vincent",            "DR",          "LOW",
-  # Grenada — CY high (thinkhazard.org/en/report/183)
-  "GRD",  "Grenada",                  "EQ",          "MED",
-  "GRD",  "Grenada",                  "FL",          "MED",
-  "GRD",  "Grenada",                  "CY",          "HIG",
-  "GRD",  "Grenada",                  "VO",          "LOW",
-  "GRD",  "Grenada",                  "LS",          "MED",
-  "GRD",  "Grenada",                  "DR",          "LOW",
-  # Dominican Republic — CY+FL (thinkhazard.org/en/report/131)
-  "DOM",  "Dominican Republic",       "EQ",          "MED",
-  "DOM",  "Dominican Republic",       "FL",          "MED",
-  "DOM",  "Dominican Republic",       "CY",          "HIG",
-  "DOM",  "Dominican Republic",       "VO",          "LOW",
-  "DOM",  "Dominican Republic",       "LS",          "MED",
-  "DOM",  "Dominican Republic",       "DR",          "MED",
-  # Belize — CY+FL (thinkhazard.org/en/report/56)
-  "BLZ",  "Belize",                   "EQ",          "LOW",
-  "BLZ",  "Belize",                   "FL",          "MED",
-  "BLZ",  "Belize",                   "CY",          "HIG",
-  "BLZ",  "Belize",                   "VO",          "VLO",
-  "BLZ",  "Belize",                   "LS",          "LOW",
-  "BLZ",  "Belize",                   "DR",          "MED"
-)
-
-# make_synthetic_thinkhazard() — wrap synthetic table in a function for clarity
-make_synthetic_thinkhazard <- function() {
-  message("ThinkHazard: using synthetic primary path (thinkhazard.org 2024 published levels)")
-  THINKHAZARD_SYNTHETIC
+#' Download everything and rewrite the raw files.
+#' src_dir keeps the original downloads (not committed); out_dir receives the CSV files.
+refresh_raw_data <- function(src_dir = here::here("data/raw/source"),
+                             out_dir = here::here("data/raw")) {
+  if (!requireNamespace("readxl", quietly = TRUE)) {
+    stop("Refreshing from the sources needs the package readxl.", call. = FALSE)
+  }
+  tables <- lapply(FETCHERS, function(f) f$fun(src_dir))
+  for (name in names(tables)) {
+    readr::write_csv(tables[[name]], file.path(out_dir, name), na = "")
+    message("Wrote ", nrow(tables[[name]]), " rows to ", name)
+  }
+  register <- dplyr::select(SOURCE_REGISTER, -sha256_fixed)
+  register$retrieved <- as.character(Sys.Date())
+  register$sha256    <- SOURCE_REGISTER$sha256_fixed
+  single <- c(ilo = "ilostat_sdg_0131.csv", m49 = "m49.html", ccrif = "ccrif_members.html")
+  for (id in names(single)) {
+    register$sha256[register$id == id] <-
+      digest::digest(file = file.path(src_dir, single[[id]]), algo = "sha256")
+  }
+  register$sha256[is.na(register$sha256)] <- "several API answers, not fixed"
+  register$used_in <- vapply(register$id, function(i) {
+    paste(names(FETCHERS)[vapply(FETCHERS, function(f) i %in% f$ids, logical(1))], collapse = "; ")
+  }, character(1))
+  readr::write_csv(register, file.path(out_dir, "SOURCES.csv"), na = "")
+  invisible(tables)
 }
 
-# get_thinkhazard_lac() — attempt live API; fall back to synthetic on any failure
-# Per CONTEXT.md decision: synthetic is PRIMARY path; live API is a bonus only
-get_thinkhazard_lac <- function() {
-  THINKHAZARD_BASE <- "https://thinkhazard.org"
-  hazard_mnemonics <- c("EQ", "FL", "CY", "VO", "LS", "DR")
-
-  live_rows <- tryCatch({
-    suppressPackageStartupMessages(library(httr))
-    results <- list()
-    for (iso3 in names(LAC_DIVISION_CODES)) {
-      div_id  <- LAC_DIVISION_CODES[[iso3]]
-      url     <- paste0(THINKHAZARD_BASE, "/report/", div_id, ".json")
-      resp    <- tryCatch(
-        httr::GET(url, httr::timeout(10)),
-        error = function(e) NULL
-      )
-      if (is.null(resp) || httr::status_code(resp) != 200) next
-      parsed <- tryCatch(httr::content(resp, as = "parsed", type = "application/json"),
-                         error = function(e) NULL)
-      if (is.null(parsed)) next
-      # Extract hazard levels from JSON response
-      hazards <- parsed[["hazards"]]
-      if (is.null(hazards) || length(hazards) == 0) next
-      for (h in hazards) {
-        mnemonic <- h[["mnemonic"]]
-        level    <- h[["hazardLevel"]]
-        if (!is.null(mnemonic) && !is.null(level) && mnemonic %in% hazard_mnemonics) {
-          results[[length(results) + 1]] <- list(
-            iso3         = iso3,
-            country      = THINKHAZARD_SYNTHETIC$country[THINKHAZARD_SYNTHETIC$iso3 == iso3][1],
-            hazard_type  = mnemonic,
-            hazard_level = level
-          )
-        }
-      }
+#' Check the committed files without downloading anything
+check_raw_data <- function(dir = here::here("data/raw")) {
+  for (name in c(RAW_FILES, "SOURCES.csv")) {
+    path <- file.path(dir, name)
+    if (!file.exists(path)) {
+      stop("Missing ", name, ". Run: Rscript R/01_fetch.R --refresh", call. = FALSE)
     }
-    if (length(results) == 0) NULL
-    else tibble::as_tibble(do.call(rbind, lapply(results, as.data.frame, stringsAsFactors = FALSE)))
-  }, error = function(e) {
-    message("ThinkHazard: API error (", conditionMessage(e), ") — using synthetic primary path")
-    NULL
-  })
-
-  n_live <- if (is.null(live_rows)) 0L else nrow(live_rows)
-
-  if (n_live == 0L) {
-    message("ThinkHazard: all live requests failed — using synthetic primary path")
-    return(make_synthetic_thinkhazard())
+    if (name %in% c("SOURCES.csv", "worldbank_lac.csv")) next
+    require_all_countries(readr::read_csv(path, show_col_types = FALSE)$iso3, name)
   }
-
-  # Partial live: merge live with synthetic for missing countries
-  message("ThinkHazard: ", n_live, " live rows fetched — filling gaps with synthetic")
-  live_pairs  <- paste(live_rows$iso3, live_rows$hazard_type)
-  synth_gaps  <- dplyr::filter(
-    THINKHAZARD_SYNTHETIC,
-    !paste(iso3, hazard_type) %in% live_pairs
-  )
-  dplyr::bind_rows(live_rows, synth_gaps)
+  message("01_fetch.R: all ", length(RAW_FILES), " raw files present for ", length(LAC_ISO3), " countries.")
+  invisible(TRUE)
 }
 
-th_raw  <- get_thinkhazard_lac()
-# Apply provenance: is_synthetic TRUE if all rows came from synthetic path
-any_live <- isFALSE(all(th_raw$iso3 %in% THINKHAZARD_SYNTHETIC$iso3 &
-                         nrow(th_raw) == nrow(THINKHAZARD_SYNTHETIC)))
-# Simpler check: if entire output matches synthetic table exactly, mark synthetic
-is_synth_th <- identical(
-  dplyr::arrange(th_raw, iso3, hazard_type),
-  dplyr::arrange(THINKHAZARD_SYNTHETIC, iso3, hazard_type)
-)
-th_out <- add_provenance(
-  th_raw,
-  source_name = if (is_synth_th) "ThinkHazard-synthetic" else "ThinkHazard-API",
-  reliability = if (is_synth_th) 6L else 7L,
-  is_synth    = is_synth_th
-)
-readr::write_csv(th_out, here::here("data/raw/thinkhazard_lac.csv"), na = "")
-message("ThinkHazard: wrote ", nrow(th_out), " rows to data/raw/thinkhazard_lac.csv")
-
-# ── Section 5: Mangrove Area Estimates (typed by hand) ─────────────────────────
-# Approximate figures typed by hand, so every row is marked is_synthetic = TRUE.
-# They do not match Global Mangrove Watch v3.0. Its country table (Bunting et al.
-# 2022, Table A1) gives these 2020 areas, for example (checked 2026-12-28):
-#   Guyana    28,859 ha    (137,000 here)
-#   Mexico    1,005,518 ha (775,412 here)
-#   Honduras  60,564 ha    (38,000 here)
-# To replace them: country statistics file at https://doi.org/10.5281/zenodo.6894273
-# Cite: Bunting, P. et al. (2022). Global Mangrove Extent Change 1996-2020: Global
-# Mangrove Watch Version 3.0. Remote Sensing 14(15), 3657.
-# https://doi.org/10.3390/rs14153657 (dataset licence: CC BY 4.0)
-# Note: No tryCatch needed — values are typed in; no network dependency.
-
-GMW_LAC_CONSTANTS <- tibble::tribble(
-  ~iso3,  ~country,                   ~mangrove_ha_1996, ~mangrove_ha_2020,
-  "MEX",  "Mexico",                   889023,            775412,
-  "BRA",  "Brazil",                   1012856,           972033,
-  "COL",  "Colombia",                 265000,            258000,
-  "ECU",  "Ecuador",                  149000,            135000,
-  "VEN",  "Venezuela",                254000,            242000,
-  "HND",  "Honduras",                 41000,             38000,
-  "DOM",  "Dominican Republic",       28000,             25000,
-  "CRI",  "Costa Rica",               41000,             39000,
-  "PAN",  "Panama",                   172000,            165000,
-  "GTM",  "Guatemala",                16000,             14000,
-  "NIC",  "Nicaragua",                57000,             53000,
-  "BLZ",  "Belize",                   53000,             51000,
-  "GUY",  "Guyana",                   142000,            137000,
-  "SUR",  "Suriname",                 86000,             83000,
-  "PER",  "Peru",                     5000,              4800,
-  "SLV",  "El Salvador",              40000,             37000,
-  "BRB",  "Barbados",                 12,                10,
-  "TTO",  "Trinidad and Tobago",      7600,              7100,
-  "JAM",  "Jamaica",                  7200,              6800,
-  "HTI",  "Haiti",                    17000,             10000,
-  "CHL",  "Chile",                    0,                 0,
-  "ARG",  "Argentina",                2200,              2000,
-  "GRD",  "Grenada",                  250,               240,
-  "LCA",  "Saint Lucia",              830,               800,
-  "VCT",  "Saint Vincent",            150,               140,
-  "ATG",  "Antigua and Barbuda",      100,               95,
-  "BOL",  "Bolivia",                  0,                 0
-) |>
-  dplyr::mutate(change_ha = mangrove_ha_2020 - mangrove_ha_1996)
-
-gmw_out <- add_provenance(GMW_LAC_CONSTANTS, "Hand-typed estimate (does not match GMW v3.0)", 4L, TRUE)
-readr::write_csv(gmw_out, here::here("data/raw/gmw_lac.csv"), na = "")
-message("GMW: wrote ", nrow(gmw_out), " rows to data/raw/gmw_lac.csv")
-
-message("01_fetch.R: all 5 source sections complete (WDI + INFORM + EM-DAT + ThinkHazard + GMW).")
+if (sys.nframe() == 0L) {
+  if ("--refresh" %in% commandArgs(trailingOnly = TRUE)) refresh_raw_data()
+  check_raw_data()
+}

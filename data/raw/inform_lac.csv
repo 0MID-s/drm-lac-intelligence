@@ -1,28 +1,28 @@
-iso3,country,inform_risk_score,sids_reliability_flag,data_source,reliability_flag,is_synthetic
-ARG,Argentina,3.4,FALSE,INFORM-synthetic,4,TRUE
-BOL,Bolivia,5.6,FALSE,INFORM-synthetic,4,TRUE
-BRA,Brazil,4.3,FALSE,INFORM-synthetic,4,TRUE
-CHL,Chile,3.9,FALSE,INFORM-synthetic,4,TRUE
-COL,Colombia,5.7,FALSE,INFORM-synthetic,4,TRUE
-ECU,Ecuador,5.2,FALSE,INFORM-synthetic,4,TRUE
-GUY,Guyana,4.5,FALSE,INFORM-synthetic,4,TRUE
-PER,Peru,5.5,FALSE,INFORM-synthetic,4,TRUE
-SUR,Suriname,4.1,FALSE,INFORM-synthetic,4,TRUE
-VEN,Venezuela,6.1,FALSE,INFORM-synthetic,4,TRUE
-BLZ,Belize,4.8,FALSE,INFORM-synthetic,4,TRUE
-CRI,Costa Rica,4.1,FALSE,INFORM-synthetic,4,TRUE
-GTM,Guatemala,6.2,FALSE,INFORM-synthetic,4,TRUE
-HND,Honduras,6.4,FALSE,INFORM-synthetic,4,TRUE
-MEX,Mexico,5.8,FALSE,INFORM-synthetic,4,TRUE
-NIC,Nicaragua,6.1,FALSE,INFORM-synthetic,4,TRUE
-PAN,Panama,4,FALSE,INFORM-synthetic,4,TRUE
-SLV,El Salvador,5.9,FALSE,INFORM-synthetic,4,TRUE
-ATG,Antigua and Barbuda,4.2,FALSE,INFORM-synthetic,4,TRUE
-BRB,Barbados,3.1,FALSE,INFORM-synthetic,4,TRUE
-DOM,Dominican Republic,5.4,TRUE,INFORM-synthetic,4,TRUE
-GRD,Grenada,4,FALSE,INFORM-synthetic,4,TRUE
-HTI,Haiti,8.5,TRUE,INFORM-synthetic,4,TRUE
-JAM,Jamaica,5.2,TRUE,INFORM-synthetic,4,TRUE
-LCA,Saint Lucia,4.6,FALSE,INFORM-synthetic,4,TRUE
-TTO,Trinidad and Tobago,3.7,FALSE,INFORM-synthetic,4,TRUE
-VCT,Saint Vincent,4.8,FALSE,INFORM-synthetic,4,TRUE
+iso3,inform_risk,inform_risk_class,inform_hazard_exposure,inform_natural,hz_earthquake,hz_river_flood,hz_coastal_flood,hz_tropical_cyclone,hz_drought,hz_tsunami,hz_epidemic,vulnerability,lack_coping_capacity,sendai_e1_score,edition
+ARG,3,Low,2.6,4.3,5.5,7.7,3.7,0,5.6,0,4.4,2.7,4,0.75,INFORM Risk Index 2025 v0.7.0
+BOL,4.2,Medium,3,4.6,7.1,5.5,0,0,7,0,7.4,4.6,5.2,0.475,INFORM Risk Index 2025 v0.7.0
+BRA,5.2,High,6.8,4.1,0.5,7.7,5,0,4.5,0,6.4,4.1,4.9,,INFORM Risk Index 2025 v0.7.0
+CHL,3.2,Medium,3.6,5.5,9.6,5.5,2.7,0,0.3,8.6,3.3,3.8,2.5,0.7222,INFORM Risk Index 2025 v0.7.0
+COL,5.3,High,7.7,6.5,8.9,7,6.2,4,2.8,8.1,5.6,6.2,3.1,0.82,INFORM Risk Index 2025 v0.7.0
+ECU,5.4,High,6.9,6.5,9.5,6.5,4.9,0,3.5,9,6.1,4.5,5,0.3833,INFORM Risk Index 2025 v0.7.0
+GUY,3.9,Medium,3.1,4.5,0.1,6.9,7,0,3.7,2.5,7.1,3.9,4.9,0.6,INFORM Risk Index 2025 v0.7.0
+PER,4.6,Medium,4.7,6.5,9.6,6.5,3.3,0,4.4,9.1,5.6,5.3,4,0.9071,INFORM Risk Index 2025 v0.7.0
+SUR,3.1,Low,1.9,3.4,0.1,8.6,1.5,0,1.3,0,6.1,3.1,5.1,,INFORM Risk Index 2025 v0.7.0
+VEN,5.8,High,6.1,5.9,8.1,5.7,6.7,5.6,2,5.4,5.9,4.5,7,,INFORM Risk Index 2025 v0.7.0
+BLZ,3.6,Medium,2.1,3.8,2,2.2,6,5,2.2,3,4.8,4.8,4.8,,INFORM Risk Index 2025 v0.7.0
+CRI,3.3,Medium,3.3,5.4,9.1,2.4,4.1,1.3,1,8.3,5.4,5.1,2.2,0.9225,INFORM Risk Index 2025 v0.7.0
+GTM,5.3,High,4.8,5.8,9.5,4.2,3.7,3.7,3.5,6.8,5.5,6.2,5,0.5688,INFORM Risk Index 2025 v0.7.0
+HND,5.8,High,6,5.8,8.1,5.4,4,4.6,5,6.4,6.1,5.5,5.9,,INFORM Risk Index 2025 v0.7.0
+MEX,4.9,Medium,8,6.5,8.2,7.9,6.3,7.1,3,5.5,5.4,4.2,3.5,0.8417,INFORM Risk Index 2025 v0.7.0
+NIC,4.9,Medium,4.4,5.8,8.2,5,4.3,4.2,4,7.2,6.2,4,6.5,,INFORM Risk Index 2025 v0.7.0
+PAN,4.1,Medium,3.4,5.2,7.8,0.2,5.9,0,1.2,8.5,6.2,3.6,5.6,0.275,INFORM Risk Index 2025 v0.7.0
+SLV,4,Medium,3.8,5.6,9.2,3.5,4.3,1.3,3.6,7.6,5.2,4.6,3.7,1,INFORM Risk Index 2025 v0.7.0
+ATG,2,Very Low,2,3.7,5.1,0,4.3,8.2,0,0,3.7,1.2,3.4,0.6,INFORM Risk Index 2025 v0.7.0
+BRB,2.1,Very Low,2.4,4.3,5.4,0,1.5,8.1,0.5,3.7,6.6,1.5,2.5,0.9875,INFORM Risk Index 2025 v0.7.0
+DOM,4.3,Medium,4.6,6.8,9.2,2.2,4.8,10,0.5,5.1,7.4,4.1,4.3,,INFORM Risk Index 2025 v0.7.0
+GRD,2.6,Low,1.7,3.2,3.4,0,2.5,6,4.4,0,4.4,3,3.5,0.925,INFORM Risk Index 2025 v0.7.0
+HTI,7.2,Very High,7.5,6.3,8.4,4.6,4.5,8.9,3.8,4.1,6.7,6.7,7.3,0.5,INFORM Risk Index 2025 v0.7.0
+JAM,3.1,Low,3.1,5,7.9,0,5.5,8.2,2.7,0,5.5,2.7,3.6,0.6656,INFORM Risk Index 2025 v0.7.0
+LCA,2.6,Low,1.9,3.5,4.4,0,2.6,8,0.5,0,4.7,2.5,3.7,0.825,INFORM Risk Index 2025 v0.7.0
+TTO,3,Low,2.4,3.9,5.8,0,2.7,5.7,2.8,0,6.9,3.2,3.5,0.5625,INFORM Risk Index 2025 v0.7.0
+VCT,3,Low,1.8,3.3,4.8,0,1.8,7.8,0.5,0,4.1,3.4,4.2,0.525,INFORM Risk Index 2025 v0.7.0

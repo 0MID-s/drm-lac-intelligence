@@ -1,0 +1,190 @@
+iso3,variable,value,year,indicator_code,indicator_name,database_updated
+ARG,gdp_usd,685206867644.208,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+BOL,gdp_usd,64768947525.3256,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+BRA,gdp_usd,2279920092492.13,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+CHL,gdp_usd,357371159574.862,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+COL,gdp_usd,457095462916.268,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+ECU,gdp_usd,130320560400,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+GUY,gdp_usd,26764944844.1247,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+PER,gdp_usd,334854659181.893,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+SUR,gdp_usd,4745177947.21276,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+VEN,gdp_usd,99661244155.6306,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+BLZ,gdp_usd,3334451637.9765,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+CRI,gdp_usd,102904921157.478,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+GTM,gdp_usd,123306008821.471,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+HND,gdp_usd,39601409103.3005,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+MEX,gdp_usd,1835039399229.88,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+NIC,gdp_usd,22237175864.1121,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+PAN,gdp_usd,90698788152.6334,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+SLV,gdp_usd,36708110000,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+ATG,gdp_usd,2249425925.92593,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+BRB,gdp_usd,8016550000,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+DOM,gdp_usd,127407463759.043,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+GRD,gdp_usd,1460345625.92593,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+HTI,gdp_usd,32077278491.0407,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+JAM,gdp_usd,22704903217.5631,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+LCA,gdp_usd,2656448148.14815,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+TTO,gdp_usd,25925646607.4884,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+VCT,gdp_usd,1195514814.81481,2025,NY.GDP.MKTP.CD,GDP (current US$),2026-12-16
+ARG,pop_total,45851378,2025,SP.POP.TOTL,"Population, total",2026-12-16
+BOL,pop_total,12581843,2025,SP.POP.TOTL,"Population, total",2026-12-16
+BRA,pop_total,212812405,2025,SP.POP.TOTL,"Population, total",2026-12-16
+CHL,pop_total,19859921,2025,SP.POP.TOTL,"Population, total",2026-12-16
+COL,pop_total,53425635,2025,SP.POP.TOTL,"Population, total",2026-12-16
+ECU,pop_total,18289896,2025,SP.POP.TOTL,"Population, total",2026-12-16
+GUY,pop_total,835986,2025,SP.POP.TOTL,"Population, total",2026-12-16
+PER,pop_total,34576665,2025,SP.POP.TOTL,"Population, total",2026-12-16
+SUR,pop_total,639850,2025,SP.POP.TOTL,"Population, total",2026-12-16
+VEN,pop_total,28516896,2025,SP.POP.TOTL,"Population, total",2026-12-16
+BLZ,pop_total,422924,2025,SP.POP.TOTL,"Population, total",2026-12-16
+CRI,pop_total,5152950,2025,SP.POP.TOTL,"Population, total",2026-12-16
+GTM,pop_total,18687881,2025,SP.POP.TOTL,"Population, total",2026-12-16
+HND,pop_total,11005850,2025,SP.POP.TOTL,"Population, total",2026-12-16
+MEX,pop_total,131946900,2025,SP.POP.TOTL,"Population, total",2026-12-16
+NIC,pop_total,7007502,2025,SP.POP.TOTL,"Population, total",2026-12-16
+PAN,pop_total,4571189,2025,SP.POP.TOTL,"Population, total",2026-12-16
+SLV,pop_total,6365503,2025,SP.POP.TOTL,"Population, total",2026-12-16
+ATG,pop_total,94209,2025,SP.POP.TOTL,"Population, total",2026-12-16
+BRB,pop_total,282623,2025,SP.POP.TOTL,"Population, total",2026-12-16
+DOM,pop_total,11520487,2025,SP.POP.TOTL,"Population, total",2026-12-16
+GRD,pop_total,117303,2025,SP.POP.TOTL,"Population, total",2026-12-16
+HTI,pop_total,11906095,2025,SP.POP.TOTL,"Population, total",2026-12-16
+JAM,pop_total,2837077,2025,SP.POP.TOTL,"Population, total",2026-12-16
+LCA,pop_total,180149,2025,SP.POP.TOTL,"Population, total",2026-12-16
+TTO,pop_total,1367764,2025,SP.POP.TOTL,"Population, total",2026-12-16
+VCT,pop_total,99924,2025,SP.POP.TOTL,"Population, total",2026-12-16
+ARG,internet_users_pct,89.66715228,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+BOL,internet_users_pct,79.70469666,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+BRA,internet_users_pct,84.92315026,2025,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+CHL,internet_users_pct,95.590243,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+COL,internet_users_pct,79.34543299,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+ECU,internet_users_pct,80.07074816,2025,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+GUY,internet_users_pct,83.00080109,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+PER,internet_users_pct,81.95705992,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+SUR,internet_users_pct,87.4,2023,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+VEN,internet_users_pct,76.67890167,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+BLZ,internet_users_pct,80.00582262,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+CRI,internet_users_pct,89.95280918,2025,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+GTM,internet_users_pct,60.22140121,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+HND,internet_users_pct,58.62269974,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+MEX,internet_users_pct,83.12233799,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+NIC,internet_users_pct,61.39550018,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+PAN,internet_users_pct,72.77149963,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+SLV,internet_users_pct,82.24387,2025,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+ATG,internet_users_pct,72.73040009,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+BRB,internet_users_pct,70.36470032,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+DOM,internet_users_pct,91.0022446,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+GRD,internet_users_pct,70.16159821,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+HTI,internet_users_pct,47.8614006,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+JAM,internet_users_pct,90.10870361,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+LCA,internet_users_pct,68.20500183,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+TTO,internet_users_pct,82.15989685,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+VCT,internet_users_pct,76.19010162,2024,IT.NET.USER.ZS,Individuals using the Internet (% of population),2026-12-16
+ARG,mobile_subs_per_100,140.779254224376,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+BOL,mobile_subs_per_100,98.0287940811943,2024,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+BRA,mobile_subs_per_100,101.709112774699,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+CHL,mobile_subs_per_100,132.660408764665,2024,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+COL,mobile_subs_per_100,178.937186240275,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+ECU,mobile_subs_per_100,100.208005556729,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+GUY,mobile_subs_per_100,112.56503784518,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+PER,mobile_subs_per_100,126.213878637514,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+SUR,mobile_subs_per_100,160.334922247401,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+VEN,mobile_subs_per_100,77.3597659436707,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+BLZ,mobile_subs_per_100,67.1750266305468,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+CRI,mobile_subs_per_100,138.20489234322,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+GTM,mobile_subs_per_100,114.68693534596,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+HND,mobile_subs_per_100,64.2404085100196,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+MEX,mobile_subs_per_100,110.762343033447,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+NIC,mobile_subs_per_100,109.097621377774,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+PAN,mobile_subs_per_100,110.857240862278,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+SLV,mobile_subs_per_100,189.014803700508,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+ATG,mobile_subs_per_100,200.540715208962,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+BRB,mobile_subs_per_100,114.580721030894,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+DOM,mobile_subs_per_100,95.5111880252978,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+GRD,mobile_subs_per_100,95.759239776586,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+HTI,mobile_subs_per_100,65.1889329311174,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+JAM,mobile_subs_per_100,115.213580738203,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+LCA,mobile_subs_per_100,98.6676436534083,2022,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+TTO,mobile_subs_per_100,112.949300369584,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+VCT,mobile_subs_per_100,111.72891397462,2025,IT.CEL.SETS.P2,Mobile cellular subscriptions (per 100 people),2026-12-16
+ARG,electricity_access_pct,98.4,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+BOL,electricity_access_pct,96.6,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+BRA,electricity_access_pct,99.8,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+CHL,electricity_access_pct,99,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+COL,electricity_access_pct,98.9,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+ECU,electricity_access_pct,98.5,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+GUY,electricity_access_pct,93,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+PER,electricity_access_pct,96.5,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+SUR,electricity_access_pct,99,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+VEN,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+BLZ,electricity_access_pct,99.6,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+CRI,electricity_access_pct,99.8,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+GTM,electricity_access_pct,90.9,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+HND,electricity_access_pct,95.5,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+MEX,electricity_access_pct,99.8,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+NIC,electricity_access_pct,88.7,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+PAN,electricity_access_pct,96,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+SLV,electricity_access_pct,98.7,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+ATG,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+BRB,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+DOM,electricity_access_pct,99.5,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+GRD,electricity_access_pct,95.6,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+HTI,electricity_access_pct,53.9,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+JAM,electricity_access_pct,97.7,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+LCA,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+TTO,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+VCT,electricity_access_pct,100,2024,EG.ELC.ACCS.ZS,Access to electricity (% of population),2026-12-16
+ARG,gov_effectiveness,0.2757855,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+BOL,gov_effectiveness,-0.6165811,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+BRA,gov_effectiveness,-0.0356251,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+CHL,gov_effectiveness,1.0424726,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+COL,gov_effectiveness,-0.0934617,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+ECU,gov_effectiveness,-0.0311478,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+GUY,gov_effectiveness,0.1474583,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+PER,gov_effectiveness,-0.1436426,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+SUR,gov_effectiveness,-0.011591,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+VEN,gov_effectiveness,-1.3931842,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+BLZ,gov_effectiveness,-0.1848872,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+CRI,gov_effectiveness,0.4111158,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+GTM,gov_effectiveness,-0.7758933,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+HND,gov_effectiveness,-0.5852438,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+MEX,gov_effectiveness,-0.1806742,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+NIC,gov_effectiveness,-0.8939493,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+PAN,gov_effectiveness,0.2167608,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+SLV,gov_effectiveness,-0.2354392,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+ATG,gov_effectiveness,0.4405066,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+BRB,gov_effectiveness,0.6110309,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+DOM,gov_effectiveness,0.0430113,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+GRD,gov_effectiveness,0.0053805,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+HTI,gov_effectiveness,-2.0408679,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+JAM,gov_effectiveness,0.1889788,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+LCA,gov_effectiveness,0.3199733,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+TTO,gov_effectiveness,0.2341565,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+VCT,gov_effectiveness,0.2221783,2025,GOV_WGI_GE.EST,Government Effectiveness - Governance estimate (approx. -2.5 to +2.5),2026-09-25
+ARG,nonlife_premium_pct_gdp,2.159913,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+BOL,nonlife_premium_pct_gdp,0.7484304,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+BRA,nonlife_premium_pct_gdp,0.9962905,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+CHL,nonlife_premium_pct_gdp,1.525393,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+COL,nonlife_premium_pct_gdp,1.410103,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+ECU,nonlife_premium_pct_gdp,1.474991,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+GUY,nonlife_premium_pct_gdp,0.4072473,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+PER,nonlife_premium_pct_gdp,0.8724623,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+SUR,nonlife_premium_pct_gdp,1.649425,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+VEN,nonlife_premium_pct_gdp,0.0031524,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+BLZ,nonlife_premium_pct_gdp,3.143965,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+CRI,nonlife_premium_pct_gdp,1.584898,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+GTM,nonlife_premium_pct_gdp,0.971411,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+HND,nonlife_premium_pct_gdp,1.722983,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+MEX,nonlife_premium_pct_gdp,0.9567651,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+NIC,nonlife_premium_pct_gdp,1.153274,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+PAN,nonlife_premium_pct_gdp,1.42117,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+SLV,nonlife_premium_pct_gdp,1.321294,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+ATG,nonlife_premium_pct_gdp,4.18542,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+BRB,nonlife_premium_pct_gdp,5.054541,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+DOM,nonlife_premium_pct_gdp,0.8663741,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+GRD,nonlife_premium_pct_gdp,2.954605,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+HTI,nonlife_premium_pct_gdp,0.4741155,2017,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+JAM,nonlife_premium_pct_gdp,2.609603,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+LCA,nonlife_premium_pct_gdp,3.179359,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+TTO,nonlife_premium_pct_gdp,2.608482,2020,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23
+VCT,nonlife_premium_pct_gdp,2.835133,2019,GFDD.DI.10,Non-life insurance premium volume to GDP (%),2022-09-23

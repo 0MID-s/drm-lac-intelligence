@@ -1,0 +1,28 @@
+iso3,country,m49_code,sub_region,sids,ccrif_member
+ARG,Argentina,032,South America,FALSE,FALSE
+BOL,Bolivia,068,South America,FALSE,FALSE
+BRA,Brazil,076,South America,FALSE,FALSE
+CHL,Chile,152,South America,FALSE,FALSE
+COL,Colombia,170,South America,FALSE,FALSE
+ECU,Ecuador,218,South America,FALSE,FALSE
+GUY,Guyana,328,South America,TRUE,FALSE
+PER,Peru,604,South America,FALSE,FALSE
+SUR,Suriname,740,South America,TRUE,FALSE
+VEN,Venezuela,862,South America,FALSE,FALSE
+BLZ,Belize,084,Central America,TRUE,TRUE
+CRI,Costa Rica,188,Central America,FALSE,FALSE
+GTM,Guatemala,320,Central America,FALSE,TRUE
+HND,Honduras,340,Central America,FALSE,FALSE
+MEX,Mexico,484,Central America,FALSE,FALSE
+NIC,Nicaragua,558,Central America,FALSE,TRUE
+PAN,Panama,591,Central America,FALSE,TRUE
+SLV,El Salvador,222,Central America,FALSE,TRUE
+ATG,Antigua and Barbuda,028,Caribbean,TRUE,TRUE
+BRB,Barbados,052,Caribbean,TRUE,TRUE
+DOM,Dominican Republic,214,Caribbean,TRUE,FALSE
+GRD,Grenada,308,Caribbean,TRUE,TRUE
+HTI,Haiti,332,Caribbean,TRUE,TRUE
+JAM,Jamaica,388,Caribbean,TRUE,TRUE
+LCA,Saint Lucia,662,Caribbean,TRUE,TRUE
+TTO,Trinidad and Tobago,780,Caribbean,TRUE,TRUE
+VCT,Saint Vincent and the Grenadines,670,Caribbean,TRUE,TRUE

@@ -1,28 +1,28 @@
-iso3,country,mangrove_ha_1996,mangrove_ha_2020,change_ha,data_source,reliability_flag,is_synthetic
-MEX,Mexico,889023,775412,-113611,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-BRA,Brazil,1012856,972033,-40823,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-COL,Colombia,265000,258000,-7000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-ECU,Ecuador,149000,135000,-14000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-VEN,Venezuela,254000,242000,-12000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-HND,Honduras,41000,38000,-3000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-DOM,Dominican Republic,28000,25000,-3000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-CRI,Costa Rica,41000,39000,-2000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-PAN,Panama,172000,165000,-7000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-GTM,Guatemala,16000,14000,-2000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-NIC,Nicaragua,57000,53000,-4000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-BLZ,Belize,53000,51000,-2000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-GUY,Guyana,142000,137000,-5000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-SUR,Suriname,86000,83000,-3000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-PER,Peru,5000,4800,-200,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-SLV,El Salvador,40000,37000,-3000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-BRB,Barbados,12,10,-2,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-TTO,Trinidad and Tobago,7600,7100,-500,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-JAM,Jamaica,7200,6800,-400,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-HTI,Haiti,17000,10000,-7000,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-CHL,Chile,0,0,0,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-ARG,Argentina,2200,2000,-200,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-GRD,Grenada,250,240,-10,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-LCA,Saint Lucia,830,800,-30,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-VCT,Saint Vincent,150,140,-10,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-ATG,Antigua and Barbuda,100,95,-5,Hand-typed estimate (does not match GMW v3.0),4,TRUE
-BOL,Bolivia,0,0,0,Hand-typed estimate (does not match GMW v3.0),4,TRUE
+iso3,mangrove_ha_1996,mangrove_ha_2010,mangrove_ha_2020,mangrove_ha_2025,mangrove_lo95_2010,mangrove_lo95_2025,mangrove_hi95_2010,mangrove_hi95_2025,mangroves_mapped
+ARG,,,,,,,,,FALSE
+BOL,,,,,,,,,FALSE
+BRA,1074056.1,1078894.5,1069803.8,1077056.8,1006281.7,1004567.7,1182465,1180450.9,TRUE
+CHL,,,,,,,,,FALSE
+COL,289711.1,281709.6,282175.1,292790.5,262749.7,273084.8,308752.9,320897.5,TRUE
+ECU,151287.3,153553.2,154936.7,155201,143218.6,144755.5,168293.8,170099.9,TRUE
+GUY,29534.6,32495,29527.1,30049.2,30308,28026.8,35614.4,32933.9,TRUE
+PER,4438.1,4729.3,4889.1,5078.4,4411,4736.6,5183.3,5565.9,TRUE
+SUR,94401.6,101038,85732.8,73564.6,94237.9,68613.5,110737.4,80626.6,TRUE
+VEN,277291.3,281934.3,273243.4,279077.2,262959.2,260294.5,308999.1,305867.7,TRUE
+BLZ,50223.7,50781.6,52699.7,53799.7,47363.9,50178.8,55656.5,58964.3,TRUE
+CRI,39639.9,39590.2,39346.5,39282.1,36925.6,36638.3,43390.7,43053.1,TRUE
+GTM,22020.4,22144.4,21865.7,21756,20654,20291.7,24270.2,23844.5,TRUE
+HND,52365.4,51723.1,50492.1,51373.1,48242,47915.5,56688.4,56304.8,TRUE
+MEX,817563.7,819248,827165.2,790147.5,764110.2,736968.2,897893.3,865999.2,TRUE
+NIC,65501.6,64145.1,64372.9,66447.2,59827.9,61975.1,70302.8,72825.9,TRUE
+PAN,175989,174398.6,173175,173418.2,162661,161746.6,191140.3,190065.8,TRUE
+SLV,35943.8,35971.2,35664.9,35780.7,33550.2,33372.6,39424.3,39215.6,TRUE
+ATG,652.5,926.6,838.6,952.7,864.3,888.6,1015.6,1044.1,TRUE
+BRB,11.4,16.6,18.3,19.2,15.5,17.9,18.2,21,TRUE
+DOM,21938.2,21638.2,20624.7,20993.8,20181.9,19580.9,23715.4,23009.2,TRUE
+GRD,286,327.5,309.6,210.8,305.5,196.7,359,231.1,TRUE
+HTI,17945.2,17135.2,16367.6,16718.1,15981.9,15592.9,18780.1,18322.9,TRUE
+JAM,11320.8,10574.5,10561.9,10488.1,9862.8,9782.2,11589.6,11494.9,TRUE
+LCA,200.1,233,243,238.7,217.3,222.6,255.4,261.6,TRUE
+TTO,7676.4,7606.5,7534.5,7678.8,7094.5,7162,8336.7,8415.9,TRUE
+VCT,40.2,61.6,61.4,34.9,57.4,32.6,67.5,38.3,TRUE

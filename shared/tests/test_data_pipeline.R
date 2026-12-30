@@ -1,7 +1,7 @@
 here::i_am("drm-lac-intelligence.Rproj")
 library(testthat)
 
-# ── Constants ──────────────────────────────────────────────────────────────────
+# These tests read the committed files. A missing file is a failure, not a skip.
 
 LAC_ISO3 <- c(
   "ARG", "BOL", "BRA", "CHL", "COL", "ECU", "GUY", "PER", "SUR", "VEN",
@@ -9,141 +9,122 @@ LAC_ISO3 <- c(
   "ATG", "BRB", "DOM", "GRD", "HTI", "JAM", "LCA", "TTO", "VCT"
 )
 
-RAW_FILES <- c(
-  wdi          = "data/raw/wdi_lac.csv",
-  inform       = "data/raw/inform_lac.csv",
-  emdat        = "data/raw/emdat_lac.csv",
-  thinkhazard  = "data/raw/thinkhazard_lac.csv",
-  gmw          = "data/raw/gmw_lac.csv"
-)
+read_file <- function(path) read.csv(here::here(path), stringsAsFactors = FALSE, na.strings = "")
+raw    <- function(name) read_file(file.path("data/raw", name))
+master <- read_file("data/processed/lac_master.csv")
+value  <- function(df, iso, col) df[[col]][df$iso3 == iso]
 
-# ── DATA-01: WDI ───────────────────────────────────────────────────────────────
+# ── DATA-01: every raw file is present, complete and has a source ─────────────
 
-test_that("DATA-01: wdi_lac.csv exists with core economic columns", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["wdi"]])))
-  df <- read.csv(here::here(RAW_FILES[["wdi"]]), stringsAsFactors = FALSE)
-  expect_true(all(c("gdp_usd", "pop_total", "life_exp") %in% names(df)))
+ONE_ROW_FILES <- c("countries_lac.csv", "inform_lac.csv", "inform_cc_lac.csv", "thinkhazard_lac.csv",
+                   "volcano_lac.csv", "gmw_lac.csv", "social_protection_lac.csv")
+
+test_that("DATA-01: each raw file has the 27 countries exactly once", {
+  for (f in ONE_ROW_FILES) expect_identical(sort(raw(f)$iso3), sort(LAC_ISO3), info = f)
+  wb <- raw("worldbank_lac.csv")
+  expect_false(any(duplicated(wb[c("iso3", "variable")])))
+  expect_true(all(table(wb$variable) == 27))
 })
 
-test_that("DATA-01: wdi_lac.csv covers all 27 LAC ISO3 codes (nrow >= 20)", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["wdi"]])))
-  df <- read.csv(here::here(RAW_FILES[["wdi"]]), stringsAsFactors = FALSE)
-  expect_true(nrow(df) >= 20)
-  expect_true(all(LAC_ISO3 %in% df$iso3))
+test_that("DATA-01: every raw file is listed in SOURCES.csv with address, licence and date", {
+  src <- raw("SOURCES.csv")
+  expect_false(anyNA(src[c("publisher", "title", "edition", "url", "licence", "licence_url", "retrieved")]))
+  used <- unlist(strsplit(src$used_in, "; "))
+  files <- setdiff(list.files(here::here("data/raw"), pattern = "\\.csv$"), "SOURCES.csv")
+  expect_setequal(used, files)
 })
 
-test_that("DATA-01: wdi_lac.csv has governance columns gov_eff and rule_of_law", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["wdi"]])))
-  df <- read.csv(here::here(RAW_FILES[["wdi"]]), stringsAsFactors = FALSE)
-  expect_true("gov_eff" %in% names(df))
-  expect_true("rule_of_law" %in% names(df))
+test_that("DATA-01: no synthetic or hand-typed table is left in the pipeline", {
+  code <- unlist(lapply(c("R/01_fetch.R", "R/02_validate.R", "R/03_score.R"),
+                        function(f) readLines(here::here(f))))
+  expect_false(any(grepl("synthetic|make_emdat|_CONSTANTS|is_synth", code, ignore.case = TRUE)))
+  expect_false(file.exists(here::here("data/raw/emdat_lac.csv")))
 })
 
-# ── DATA-02: INFORM ────────────────────────────────────────────────────────────
+# ── DATA-02: published values, read by hand from the source files ─────────────
 
-test_that("DATA-02: inform_lac.csv exists with inform_risk_score column", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["inform"]])))
-  df <- read.csv(here::here(RAW_FILES[["inform"]]), stringsAsFactors = FALSE)
-  expect_true("inform_risk_score" %in% names(df))
+test_that("DATA-02: INFORM Risk Index 2025 values match the workbook", {
+  d <- raw("inform_lac.csv")
+  expect_equal(value(d, "HTI", "vulnerability"), 6.7)
+  expect_equal(value(d, "HTI", "lack_coping_capacity"), 7.3)
+  expect_equal(value(d, "HTI", "inform_risk"), 7.2)
+  expect_equal(value(d, "MEX", "hz_tropical_cyclone"), 7.1)
+  expect_equal(value(d, "CHL", "hz_earthquake"), 9.6)
+  expect_equal(value(d, "CRI", "sendai_e1_score"), 0.9225)
+  expect_setequal(d$iso3[is.na(d$sendai_e1_score)], c("BRA", "SUR", "VEN", "BLZ", "HND", "NIC", "DOM"))
 })
 
-test_that("DATA-02: inform_lac.csv has sids_reliability_flag and HTI is flagged", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["inform"]])))
-  df <- read.csv(here::here(RAW_FILES[["inform"]]), stringsAsFactors = FALSE)
-  expect_true("sids_reliability_flag" %in% names(df))
-  hti_row <- df[df$iso3 == "HTI", ]
-  expect_true(nrow(hti_row) > 0)
-  expect_true(any(hti_row$sids_reliability_flag == TRUE, na.rm = TRUE))
+test_that("DATA-02: INFORM Climate Change values match the workbook; Antigua and Barbuda is absent", {
+  d <- raw("inform_cc_lac.csv")
+  expect_equal(unlist(d[d$iso3 == "GUY", -1], use.names = FALSE), c(3.0, 3.3, 3.7))
+  expect_equal(unlist(d[d$iso3 == "NIC", -1], use.names = FALSE), c(3.7, 4.4, 4.5))
+  expect_identical(d$iso3[is.na(d$ha_baseline)], "ATG")
 })
 
-# ── DATA-03: EM-DAT ────────────────────────────────────────────────────────────
+# ── DATA-03: volcanic hazard ──────────────────────────────────────────────────
 
-test_that("DATA-03: emdat_lac.csv has losses_per_100k_pop and losses_pct_gdp columns", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["emdat"]])))
-  df <- read.csv(here::here(RAW_FILES[["emdat"]]), stringsAsFactors = FALSE)
-  expect_true("losses_per_100k_pop" %in% names(df))
-  expect_true("losses_pct_gdp" %in% names(df))
+test_that("DATA-03: ThinkHazard! volcano levels and NOAA records match the services", {
+  th <- raw("thinkhazard_lac.csv")
+  expect_identical(value(th, "SLV", "volcano"), "HIG")
+  expect_identical(value(th, "LCA", "volcano"), "MED")
+  expect_identical(value(th, "GRD", "volcano"), "LOW")
+  expect_identical(value(th, "VCT", "volcano"), "no-data")
+  v <- raw("volcano_lac.csv")
+  expect_equal(value(v, "VCT", "max_vei"), 4)
+  expect_equal(value(v, "TTO", "n_volcanoes"), 0)      # Piparo is a mud volcano
+  expect_equal(value(v, "TTO", "n_mud_volcanoes"), 1)
 })
 
-test_that("DATA-03: lac_master.csv does NOT contain total_losses_usd_m column", {
-  skip_if_not(file.exists(here::here("data/processed/lac_master.csv")))
-  df <- read.csv(here::here("data/processed/lac_master.csv"), stringsAsFactors = FALSE)
-  expect_false("total_losses_usd_m" %in% names(df))
+# ── DATA-04: mangroves ────────────────────────────────────────────────────────
+
+test_that("DATA-04: mangrove areas match Global Mangrove Watch v4.1.12", {
+  d <- raw("gmw_lac.csv")
+  expect_equal(value(d, "BRA", "mangrove_ha_2025"), 1077056.8)
+  expect_equal(value(d, "SUR", "mangrove_ha_2025"), 73564.6)
+  expect_setequal(d$iso3[!d$mangroves_mapped], c("ARG", "BOL", "CHL"))
+  expect_true(all(is.na(d$mangrove_ha_2025) == !d$mangroves_mapped))
 })
 
-# ── DATA-04: ThinkHazard ───────────────────────────────────────────────────────
+# ── DATA-05: World Bank and ILO values carry their year ───────────────────────
 
-test_that("DATA-04: thinkhazard_lac.csv exists with hazard_level column", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["thinkhazard"]])))
-  df <- read.csv(here::here(RAW_FILES[["thinkhazard"]]), stringsAsFactors = FALSE)
-  expect_true("hazard_level" %in% names(df))
+test_that("DATA-05: World Bank and ILO values carry year and indicator code", {
+  wb <- raw("worldbank_lac.csv")
+  expect_false(anyNA(wb[c("value", "year", "indicator_code", "indicator_name")]))
+  expect_true(all(wb$year >= 2010 & wb$year <= 2026))
+  s <- raw("social_protection_lac.csv")
+  expect_false(anyNA(s[c("social_protection_pct", "year")]))
+  expect_equal(value(s, "HTI", "social_protection_pct"), 6.6)
 })
 
-test_that("DATA-04: thinkhazard_lac.csv has rows for EQ, FL, and CY hazard types", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["thinkhazard"]])))
-  df <- read.csv(here::here(RAW_FILES[["thinkhazard"]]), stringsAsFactors = FALSE)
-  expect_true("hazard_type" %in% names(df))
-  expect_true("EQ" %in% df$hazard_type)
-  expect_true("FL" %in% df$hazard_type)
-  expect_true("CY" %in% df$hazard_type)
+# ── DATA-06: the master file is a pure join of the raw files ──────────────────
+
+test_that("DATA-06: rebuilding lac_master.csv from data/raw gives the committed file", {
+  env <- new.env()
+  suppressMessages(sys.source(here::here("R/02_validate.R"), envir = env))
+  tmp <- tempfile(fileext = ".csv")
+  readr::write_csv(env$build_master(), tmp, na = "")
+  expect_identical(readLines(tmp), readLines(here::here("data/processed/lac_master.csv")))
 })
 
-# ── DATA-05: GMW ───────────────────────────────────────────────────────────────
-
-test_that("DATA-05: gmw_lac.csv exists with mangrove_ha_2020 column", {
-  skip_if_not(file.exists(here::here(RAW_FILES[["gmw"]])))
-  df <- read.csv(here::here(RAW_FILES[["gmw"]]), stringsAsFactors = FALSE)
-  expect_true("mangrove_ha_2020" %in% names(df))
-})
-
-# ── DATA-06: File outputs ──────────────────────────────────────────────────────
-
-test_that("DATA-06: all five raw CSVs are present in data/raw/", {
-  for (nm in names(RAW_FILES)) {
-    skip_if_not(file.exists(here::here(RAW_FILES[[nm]])))
+test_that("DATA-06: validation stops on a missing country, a bad value and a missing file", {
+  env <- new.env()
+  suppressMessages(sys.source(here::here("R/02_validate.R"), envir = env))
+  copy_raw <- function() {
+    d <- tempfile("raw"); dir.create(d)
+    file.copy(list.files(here::here("data/raw"), pattern = "\\.csv$", full.names = TRUE), d)
+    d
   }
-  for (nm in names(RAW_FILES)) {
-    expect_true(file.exists(here::here(RAW_FILES[[nm]])),
-                label = paste0(RAW_FILES[[nm]], " exists"))
-  }
+  d <- copy_raw(); f <- file.path(d, "inform_lac.csv"); x <- readLines(f)
+  writeLines(x[-2], f);                          expect_error(env$build_master(d), "VALIDATION FAILED")
+  writeLines(sub("^ARG,3,", "ARG,30,", x), f);   expect_error(env$build_master(d), "VALIDATION FAILED")
+  unlink(f);                                     expect_error(env$build_master(d), "VALIDATION FAILED")
 })
 
-test_that("DATA-06: lac_master.csv exists and iso3/country columns load without NA coercion", {
-  skip_if_not(file.exists(here::here("data/processed/lac_master.csv")))
-  df <- read.csv(here::here("data/processed/lac_master.csv"),
-                 stringsAsFactors = FALSE, na.strings = "")
-  expect_true(all(c("iso3", "country") %in% names(df)))
-  expect_true(is.character(df$iso3))
-  expect_true(is.character(df$country))
-  expect_false(any(is.na(df$iso3)))
-  expect_false(any(is.na(df$country)))
-})
-
-# ── DATA-07: Provenance columns ────────────────────────────────────────────────
-
-test_that("DATA-07: all raw CSVs contain provenance columns data_source, reliability_flag, is_synthetic", {
-  provenance_cols <- c("data_source", "reliability_flag", "is_synthetic")
-  for (nm in names(RAW_FILES)) {
-    skip_if_not(file.exists(here::here(RAW_FILES[[nm]])))
-    df <- read.csv(here::here(RAW_FILES[[nm]]), stringsAsFactors = FALSE)
-    missing <- setdiff(provenance_cols, names(df))
-    expect_true(length(missing) == 0,
-                label = paste0(nm, " missing provenance columns: ",
-                               paste(missing, collapse = ", ")))
-  }
-})
-
-test_that("DATA-07: reliability_flag values are integers in range 1-10 with no NAs", {
-  for (nm in names(RAW_FILES)) {
-    skip_if_not(file.exists(here::here(RAW_FILES[[nm]])))
-    df <- read.csv(here::here(RAW_FILES[[nm]]), stringsAsFactors = FALSE)
-    skip_if_not("reliability_flag" %in% names(df))
-    flags <- df$reliability_flag
-    expect_false(any(is.na(flags)),
-                 label = paste0(nm, " reliability_flag has no NAs"))
-    expect_true(all(flags >= 1 & flags <= 10),
-                label = paste0(nm, " reliability_flag in range 1-10"))
-    expect_true(all(flags == as.integer(flags)),
-                label = paste0(nm, " reliability_flag is integer"))
-  }
+test_that("DATA-07: 27 countries in three UN regions; SIDS flag follows the UN list", {
+  expect_identical(master$iso3, LAC_ISO3)
+  expect_setequal(unique(master$sub_region), c("South America", "Central America", "Caribbean"))
+  expect_setequal(master$iso3[master$sids],
+                  c("ATG", "BRB", "BLZ", "DOM", "GRD", "GUY", "HTI", "JAM", "LCA", "SUR", "TTO", "VCT"))
+  expect_setequal(master$iso3[master$ccrif_member],
+                  c("ATG", "BRB", "BLZ", "GRD", "GTM", "HTI", "JAM", "NIC", "PAN", "SLV", "LCA", "TTO", "VCT"))
 })
