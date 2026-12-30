@@ -37,6 +37,10 @@ RISK_CLASSES <- c("Very Low", names(INFORM_CLASS_LIMITS))
 
 SCENARIOS <- c("baseline", "rcp45_2050", "rcp85_2050")
 
+# The UN metadata for the E-1 score (SDG indicator 1.5.3, section 4.c) calls the
+# implementation of a national strategy "substantial" if the score is higher than 0.5
+E1_SUBSTANTIAL <- 0.5
+
 # ============================================================
 # HELPERS
 # ============================================================
@@ -264,13 +268,13 @@ score_recovery <- function(lac) {
 
 #' Screening rules that point to an instrument worth examining; not an eligibility test
 #'
-#' Technical assistance: no E-1 score, or a score below 0.5.
-#' Contingent credit: risk class High or Very High and E-1 of 0.5 or more. The World Bank
+#' Technical assistance: no E-1 score, or implementation below "substantial" (E-1 of 0.5 or less).
+#' Contingent credit: risk class High or Very High and E-1 above 0.5. The World Bank
 #' asks for a satisfactory disaster risk management programme before it approves a Cat DDO.
 #' Parametric insurance: cyclone or earthquake score of 5 or more, two perils that CCRIF SPC
 #' insures. Membership of CCRIF SPC is shown separately.
 link_finance <- function(lac) {
-  strategy_ok <- !is.na(lac$sendai_e1_score) & lac$sendai_e1_score >= 0.5
+  strategy_ok <- !is.na(lac$sendai_e1_score) & lac$sendai_e1_score > E1_SUBSTANTIAL
   lac$fin_technical_assistance <- !strategy_ok
   lac$fin_contingent_credit <- lac$risk_class_baseline %in% c("High", "Very High") & strategy_ok
   lac$fin_parametric <- pmax(lac$hz_tropical_cyclone, lac$hz_earthquake) >= 5

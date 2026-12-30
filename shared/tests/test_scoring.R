@@ -133,9 +133,13 @@ test_that("REC-02: no protection gap, code year or dollar gap estimate is left i
 test_that("FIN-01: contingent credit needs high risk and a reported strategy", {
   cc <- scored$iso3[scored$fin_contingent_credit]
   expect_true(all(scored$risk_class_baseline[scored$fin_contingent_credit] %in% c("High", "Very High")))
-  expect_true(all(scored$sendai_e1_score[scored$fin_contingent_credit] >= 0.5))
+  expect_true(all(scored$sendai_e1_score[scored$fin_contingent_credit] > 0.5))
+  expect_setequal(cc, c("GTM", "PER", "COL"))
   expect_false(any(scored$fin_contingent_credit & scored$fin_technical_assistance))
   expect_false("HND" %in% cc)  # high risk, but no E-1 score
+  # Haiti is exactly at 0.5: "moderate", not "substantial", in the UN benchmark
+  expect_equal(at(scored, "HTI", "sendai_e1_score"), 0.5)
+  expect_true(at(scored, "HTI", "fin_technical_assistance"))
 })
 
 test_that("FIN-02: CCRIF membership comes from the member list, not from a score", {

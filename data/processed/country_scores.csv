@@ -1,5 +1,5 @@
 iso3,country,sub_region,sids,risk_rank,hazard_exposure_score,vulnerability,lack_coping_capacity,risk_baseline,risk_rcp45_2050,risk_rcp85_2050,risk_class_baseline,risk_class_rcp45_2050,risk_class_rcp85_2050,ews_enablers_score,recovery_readiness_score,nbs_mangrove_score,ccrif_member,finance_options
-HTI,Haiti,Caribbean,TRUE,1,6.0889,6.7,7.3,6.678,6.7859,6.8211,High,High,High,5.2825,0.8388,6.4271,TRUE,contingent credit; parametric insurance (CCRIF member)
+HTI,Haiti,Caribbean,TRUE,1,6.0889,6.7,7.3,6.678,6.7859,6.8211,High,High,High,5.2825,0.8388,6.4271,TRUE,technical assistance; parametric insurance (CCRIF member)
 HND,Honduras,Central America,FALSE,2,6.484,5.5,5.9,5.9478,6.0381,6.0676,High,High,High,,3.4161,6.9959,FALSE,technical assistance; parametric insurance (not a CCRIF member)
 GTM,Guatemala,Central America,FALSE,3,6.6301,6.2,5,5.9015,5.9892,5.9892,High,High,High,7.0294,2.1934,6.5605,TRUE,contingent credit; parametric insurance (CCRIF member)
 NIC,Nicaragua,Central America,FALSE,4,6.3051,4,6.5,5.473,5.6684,5.6953,High,High,High,,2.3413,7.1262,TRUE,technical assistance; parametric insurance (CCRIF member)
