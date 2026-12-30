@@ -40,3 +40,8 @@ test_that("dashboard/data/scores_intermediate.csv exists for self-contained depl
     label = "dashboard/data/scores_intermediate.csv must exist for rsconnect bundling"
   )
 })
+
+# Test 4: map servers can change their terms; one of them now prints "API KEY REQUIRED" on every tile
+test_that("the map loads nothing from a tile server", {
+  expect_false(grepl("addProviderTiles|addTiles|addWMSTiles", app_code))
+})

@@ -87,14 +87,14 @@ build_scatter_plot <- function(df, selected_iso = "") {
   limits <- data.frame(x = seq(1.5, 8, by = 0.05))
 
   # INFORM rounds to one decimal before it assigns a class: High begins at 5.05, Medium at 3.15
-  p <- plot_ly() %>%
+  p <- plot_ly(colors = REGION_COLOURS, symbols = REGION_SYMBOLS) %>%
     add_lines(data = limits, x = ~x, y = ~sqrt(5.05^3 / x), name = "High above this line",
               line = list(color = "#8A949B", width = 1, dash = "dash"), hoverinfo = "skip") %>%
     add_lines(data = limits, x = ~x, y = ~sqrt(3.15^3 / x), name = "Medium above this line",
               line = list(color = "#8A949B", width = 1, dash = "dot"), hoverinfo = "skip") %>%
     add_markers(
       data = df, x = ~hazard_selected, y = ~social,
-      color = ~sub_region, colors = REGION_COLOURS, symbol = ~sub_region, symbols = REGION_SYMBOLS,
+      color = ~sub_region, symbol = ~sub_region,
       marker = list(size = 11, line = list(width = 1, color = "white")),
       text = ~paste0(country, "<br>Hazard and exposure: ", fmt1(hazard_selected),
                      "<br>Vulnerability: ", fmt1(vulnerability),
@@ -116,8 +116,8 @@ build_scatter_plot <- function(df, selected_iso = "") {
       title  = list(text = "Risk matrix", font = list(color = NAVY)),
       xaxis  = list(title = "Hazard and exposure (0 to 10)", range = c(1.5, 8)),
       yaxis  = list(title = "Vulnerability and lack of coping capacity (0 to 10)", range = c(1.5, 8)),
-      legend = list(orientation = "h", y = -0.25),
-      margin = list(t = 30, b = 50, l = 60, r = 20)
+      legend = list(orientation = "h", y = -0.2, yanchor = "top"),
+      margin = list(t = 30, b = 110, l = 60, r = 20)
     ) %>%
     # Materialise the traces: plotly fills $x$data only after plotly_build
     plotly_build()
@@ -168,6 +168,8 @@ build_radar_plot <- function(df, selected_country = NULL, country2 = NULL) {
 
 ui <- bslib::page_navbar(
   title = "DRM Risk Intelligence \u2014 LAC",
+  fillable = FALSE,    # the page scrolls; otherwise the cards are squeezed into one screen
+  header = tags$style(".leaflet-container { background: #EAF0F3; } .legend i { box-shadow: 0 0 0 1px #C5CED3; }"),
   theme = bslib::bs_theme(
     version   = 5,
     primary   = NAVY,
@@ -181,7 +183,9 @@ ui <- bslib::page_navbar(
 
     # Control bar — scenario, country, compare country
     bslib::card(
+      class = "overflow-visible",      # lets the menus open beyond the card
       bslib::card_body(
+        class = "overflow-visible",
         fluidRow(
           column(4, selectInput("scenario", "Scenario", choices = SCENARIOS, selected = "baseline")),
           column(4, selectInput(
@@ -234,10 +238,13 @@ server <- function(input, output, session) {
 
   # --- Map: initial render ---
   output$map <- renderLeaflet({
+    # Country borders from the package instead of a map server: nothing is loaded from outside
     leaflet() %>%
-      addProviderTiles("CartoDB.Positron") %>%
-      addLegend("bottomleft", colors = c(unname(RISK_CLASS_COLOURS), "#BDBDBD"),
-                labels = c(names(RISK_CLASS_COLOURS), "No projection"),
+      addPolygons(data = world_sf[!world_sf$iso_a3 %in% study_isos, ], group = "land",
+                  fillColor = "white", fillOpacity = 1, color = "#C5CED3", weight = 0.5,
+                  options = pathOptions(interactive = FALSE, attribution = "Borders: Natural Earth")) %>%
+      addLegend("bottomleft", colors = c(unname(RISK_CLASS_COLOURS), "#BDBDBD", "white"),
+                labels = c(names(RISK_CLASS_COLOURS), "No projection", "Not in this study"),
                 title = "Risk class", opacity = 0.85) %>%
       setView(lng = -75, lat = 5, zoom = 3)
   })
@@ -250,10 +257,10 @@ server <- function(input, output, session) {
     islands  <- sf::st_drop_geometry(joined[joined$iso_a3 %in% SMALL_ISLANDS, ])
 
     leafletProxy("map", session) %>%
-      clearShapes() %>%
-      clearMarkers() %>%
+      clearGroup("scores") %>%
       addPolygons(
         data             = joined,
+        group            = "scores",
         fillColor        = ~class_palette(class_selected),
         weight           = 0.5,
         color            = "white",
@@ -263,7 +270,7 @@ server <- function(input, output, session) {
         popup            = ~popup
       ) %>%
       addCircleMarkers(
-        data = islands, lng = ~label_x, lat = ~label_y, radius = 5,
+        data = islands, group = "scores", lng = ~label_x, lat = ~label_y, radius = 5,
         fillColor = ~class_palette(class_selected), fillOpacity = 0.9,
         color = "white", weight = 1, layerId = ~iso_a3, popup = ~popup
       )

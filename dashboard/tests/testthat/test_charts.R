@@ -25,6 +25,14 @@ test_that("risk matrix: no point lies outside the fixed axis range, and regions 
   expect_setequal(vapply(markers(build_scatter_plot(base)), function(t) t$name, ""), names(REGION_COLOURS))
 })
 
+test_that("risk matrix uses the region colours of the report", {
+  rgb_of <- function(hex) paste(grDevices::col2rgb(hex), collapse = ",")
+  for (t in markers(build_scatter_plot(base))) {
+    shown <- paste(strsplit(gsub("rgba?\\(|\\)", "", t$marker$color[1]), ",")[[1]][1:3], collapse = ",")
+    expect_equal(shown, rgb_of(REGION_COLOURS[[t$name]]), info = t$name)
+  }
+})
+
 test_that("risk matrix marks the selected country with one extra ring", {
   expect_length(markers(build_scatter_plot(base, "HTI")), 4)
 })
