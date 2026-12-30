@@ -1,6 +1,6 @@
 # DRM Risk Intelligence Platform — LAC Region
 
-A disaster risk management (DRM) comparison of 27 countries in Latin America and the Caribbean. It covers five hazards (tropical cyclone, flood, earthquake, volcano and drought), today and around 2050 under RCP4.5 and RCP8.5.
+A disaster risk management (DRM) comparison of 27 countries in Latin America and the Caribbean. It covers five hazards today: tropical cyclone, flood, earthquake, volcano and drought. For around 2050 under RCP4.5 and RCP8.5 it adds the published change in flood, drought, malaria and dengue. Everything else stays at today's level.
 
 All inputs are published data. They are fetched by code, stored in `data/raw/` and listed with edition, licence and checksum in [`data/raw/SOURCES.csv`](data/raw/SOURCES.csv). A gap in a source stays a gap.
 
@@ -19,6 +19,8 @@ Simple rules link the indices to three financing instruments: contingent credit,
 
 ## Main results
 
+The main result uses the INFORM Risk Index 2025, version 0.7.0 of 31 March 2025.
+
 | Country | Risk today | RCP4.5, 2050 | RCP8.5, 2050 | Class today |
 |---|---|---|---|---|
 | Haiti | 6.68 | 6.79 | 6.82 | High |
@@ -27,15 +29,25 @@ Simple rules link the indices to three financing instruments: contingent credit,
 | Nicaragua | 5.47 | 5.67 | 5.70 | High |
 | Venezuela | 5.42 | 5.56 | 5.59 | High |
 
-- Nine countries are in the class High; none is in the class Very High. Five of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala, Nicaragua and Venezuela.
-- Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the published ranking stays at 0.98 or higher.
-- The projected change to 2050 is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. One country moves to another class: Suriname, from Low to Medium.
-- Seven countries have no E-1 score. Three of them (Honduras, Nicaragua and Venezuela) are in the class High.
+The 2050 columns change only flood, drought, malaria and dengue. Cyclone, earthquake, volcano, vulnerability, coping capacity and population stay at today's level. The year 2050 stands for an average over several decades around it.
+
+- Nine countries are in the class High; none is in the class Very High. Four of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala and Venezuela.
+- Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the main result stays at 0.98 or higher.
+- The projected change to 2050 from flood, drought, malaria and dengue is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. One country moves to another class: Suriname, from Low to Medium.
+- Seven countries have no E-1 score in INFORM 2025. Three of them (Honduras, Nicaragua and Venezuela) are in the class High. INFORM's files of December 2026 have a score for one of the seven, Brazil.
+
+### What a newer INFORM file changes
+
+INFORM updated its top-level scores on 7 December 2026. The files hold no combined score per hazard, so the five-hazard score cannot be rebuilt from them. They are therefore used only as a sensitivity test, and the 2025 edition stays the basis.
+
+- With the newer vulnerability and coping capacity, the rank correlation with the main result is 0.95. Haiti stays first.
+- Three countries change class: Haiti (High to Very High), Nicaragua (High to Medium) and Dominican Republic (Medium to High).
+- With the newer E-1 scores, Bolivia and Brazil would lose the flag for technical assistance. Bolivia would get the one for contingent credit.
 
 ## What the scores cannot say
 
 - They are screening scores for comparing countries. They do not forecast losses or describe places within a country.
-- The change to 2050 covers flood, drought, malaria and dengue with population held constant. It does **not** cover cyclone wind. It is zero for four small islands that the climate models do not resolve. Antigua and Barbuda has no projection.
+- The change to 2050 covers flood, drought, malaria and dengue with population held constant. It does **not** cover cyclone wind, so it says nothing about stronger cyclones. It is zero for four small islands that the climate models do not resolve. Antigua and Barbuda has no projection.
 - The indices overlap: INFORM's lack of coping capacity already contains the E-1 score, government effectiveness and the communication indicators.
 - The five hazards, their equal weights, the scale for volcanic hazard and the limits of the financing rules are choices made in this project. The report tests the main ones.
 - There are no figures for disaster losses, building standards or the insurance protection gap, because no source was found that covers these countries and allows its data to be republished.
@@ -71,8 +83,9 @@ Retrieved on 30 December 2026.
 
 | Source | Used for | Licence |
 |---|---|---|
-| INFORM Risk Index 2025, v0.7.0 | Cyclone, flood, earthquake and drought scores, vulnerability, coping capacity, E-1 score | CC BY 4.0 |
-| INFORM Climate Change (Marzi, 2024), European Commission Joint Research Centre | Change in hazard and exposure around 2050 under RCP4.5 and RCP8.5 | CC BY 4.0 |
+| INFORM Risk Index 2025, v0.7.0 | Main result: cyclone, flood, earthquake and drought scores, vulnerability, coping capacity, E-1 score | CC BY 4.0 |
+| INFORM trend and indicator files, updated 7 December 2026 | Sensitivity test only: newer vulnerability, coping capacity and E-1 score | CC BY |
+| INFORM Climate Change (Marzi, 2024), European Commission Joint Research Centre | Change in flood, drought, malaria and dengue exposure around 2050 under RCP4.5 and RCP8.5 | CC BY 4.0 |
 | ThinkHazard! version 2, GFDRR | Volcanic hazard class | CC BY |
 | NOAA NCEI volcano databases | Volcanoes and largest eruption, where ThinkHazard! has no volcanic class | US government data |
 | Global Mangrove Watch v4.1.12 | Mangrove area in 1996, 2010, 2020 and 2025 | CC BY 4.0 |

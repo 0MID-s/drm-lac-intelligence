@@ -16,7 +16,7 @@ value  <- function(df, iso, col) df[[col]][df$iso3 == iso]
 
 # ── DATA-01: every raw file is present, complete and has a source ─────────────
 
-ONE_ROW_FILES <- c("countries_lac.csv", "inform_lac.csv", "inform_cc_lac.csv", "thinkhazard_lac.csv",
+ONE_ROW_FILES <- c("countries_lac.csv", "inform_lac.csv", "inform_update_lac.csv", "inform_cc_lac.csv", "thinkhazard_lac.csv",
                    "volcano_lac.csv", "gmw_lac.csv", "social_protection_lac.csv")
 
 test_that("DATA-01: each raw file has the 27 countries exactly once", {
@@ -52,6 +52,28 @@ test_that("DATA-02: INFORM Risk Index 2025 values match the workbook", {
   expect_equal(value(d, "CHL", "hz_earthquake"), 9.6)
   expect_equal(value(d, "CRI", "sendai_e1_score"), 0.9225)
   expect_setequal(d$iso3[is.na(d$sendai_e1_score)], c("BRA", "SUR", "VEN", "BLZ", "HND", "NIC", "DOM"))
+})
+
+test_that("DATA-02: newer INFORM values match the files of 7 December 2026", {
+  d <- raw("inform_update_lac.csv")
+  expect_true(all(d$year == 2025))
+  expect_equal(value(d, "HTI", "vulnerability"), 8.3)
+  expect_equal(value(d, "NIC", "vulnerability"), 3.1)
+  expect_equal(value(d, "NIC", "lack_coping_capacity"), 6.4)
+  expect_equal(value(d, "BRA", "sendai_e1_score"), 1)
+  expect_equal(value(d, "BOL", "sendai_e1_score"), 0.5208)
+  expect_setequal(d$iso3[is.na(d$sendai_e1_score)], c("SUR", "VEN", "BLZ", "HND", "NIC", "DOM"))
+})
+
+test_that("DATA-02: the E-1 score is told from INFORM's rescaled value in any order", {
+  fetch <- new.env()
+  sys.source(here::here("R/01_fetch.R"), envir = fetch)
+  expect_equal(fetch$pick_e1_score(c(2.9, 0.75)), 0.75)
+  expect_equal(fetch$pick_e1_score(c(0.75, 2.9)), 0.75)
+  expect_equal(fetch$pick_e1_score(c(0, 1)), 1)
+  expect_equal(fetch$pick_e1_score(c(0.9, 0.925)), 0.925)
+  expect_error(fetch$pick_e1_score(c(0.5, 0.6)), "not recognised")
+  expect_error(fetch$pick_e1_score(0.5), "not recognised")
 })
 
 test_that("DATA-02: INFORM Climate Change values match the workbook; Antigua and Barbuda is absent", {

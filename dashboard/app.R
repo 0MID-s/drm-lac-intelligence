@@ -198,9 +198,9 @@ ui <- bslib::page_navbar(
       ),
       bslib::card_footer(
         "Screening scores for 27 countries, for comparison only. Data: INFORM Risk Index 2025, INFORM Climate Change,",
-        "ThinkHazard!, NOAA NCEI, World Bank and ILO. The change to 2050 covers flood, drought, malaria and dengue with",
-        "population held constant. It does not cover cyclone wind, and it is zero for four small islands that climate models",
-        "do not resolve. Antigua and Barbuda has no published projection."
+        "ThinkHazard!, NOAA NCEI, World Bank and ILO. The scenarios for around 2050 change only flood, drought, malaria and dengue.",
+        "Cyclone, earthquake, volcano, vulnerability, coping capacity and population stay at today's level. The change is zero for",
+        "four small islands that climate models do not resolve. Antigua and Barbuda has no published projection."
       )
     ),
 

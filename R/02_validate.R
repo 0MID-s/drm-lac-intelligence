@@ -61,6 +61,11 @@ build_master <- function(dir = here::here("data/raw")) {
                         "lack_coping_capacity"), 0, 10)
   check_range(inform, "sendai_e1_score", 0, 1, allow_na = TRUE)
 
+  inform_update <- read_raw("inform_update_lac.csv", c(
+    "iso3", "vulnerability", "lack_coping_capacity", "sendai_e1_score"), dir)
+  check_range(inform_update, c("vulnerability", "lack_coping_capacity"), 0, 10)
+  check_range(inform_update, "sendai_e1_score", 0, 1, allow_na = TRUE)
+
   inform_cc <- read_raw("inform_cc_lac.csv", c(
     "iso3", "ha_baseline", "ha_rcp45_2050_const_pop", "ha_rcp85_2050_const_pop"), dir)
   check_range(inform_cc, setdiff(names(inform_cc), "iso3"), 0, 10, allow_na = TRUE)
@@ -100,6 +105,10 @@ build_master <- function(dir = here::here("data/raw")) {
     dplyr::left_join(wb, by = "iso3") |>
     dplyr::left_join(dplyr::select(inform, -edition, -inform_natural, -hz_tsunami, -hz_epidemic),
                      by = "iso3") |>
+    dplyr::left_join(dplyr::transmute(inform_update, iso3,
+      vulnerability_update        = vulnerability,
+      lack_coping_capacity_update = lack_coping_capacity,
+      sendai_e1_update            = sendai_e1_score), by = "iso3") |>
     dplyr::left_join(dplyr::select(thinkhazard, iso3, thinkhazard_volcano = volcano), by = "iso3") |>
     dplyr::left_join(dplyr::select(volcano, iso3, n_volcanoes, max_vei), by = "iso3") |>
     dplyr::left_join(dplyr::transmute(inform_cc, iso3,

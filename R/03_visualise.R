@@ -17,6 +17,9 @@ suppressPackageStartupMessages({
 # Data loader and shared labels
 # =============================================================================
 
+# What the published projections change (Joint Research Centre report JRC129896)
+SCENARIO_SCOPE <- "Only flood, drought, malaria and dengue change; everything else stays at today's level"
+
 SCENARIO_LABELS <- c(
   baseline   = "Baseline",
   rcp45_2050 = "RCP4.5, 2050",
@@ -112,8 +115,8 @@ plot_choropleth_drm <- function(scores_df, scenario = "baseline") {
     ) +
     ggplot2::labs(
       title    = paste0("Multi-hazard risk class: ", SCENARIO_LABELS[[scenario]]),
-      subtitle = if (anyNA(sel$class)) paste("No projection published:", paste(
-        scores_df$country[is.na(sel$class)], collapse = ", ")) else NULL,
+      subtitle = if (scenario != "baseline") paste0(SCENARIO_SCOPE, if (anyNA(sel$class)) paste0(
+        "\nNo projection published: ", paste(scores_df$country[is.na(sel$class)], collapse = ", "))),
       caption = paste0(CAPTION_INFORM, ", INFORM Climate Change,\nThinkHazard!, NOAA NCEI. Boundaries: Natural Earth. Grey: not in the study")
     )
 }
@@ -325,7 +328,7 @@ plot_scenario_change_drm <- function(scores_df) {
     ggplot2::scale_x_continuous(limits = c(2, 7.5), breaks = 2:7) +
     ggplot2::labs(
       title    = "The projected change to 2050 is small next to today's differences",
-      subtitle = paste0("The change covers flood, drought, malaria and dengue, not cyclone wind.\n",
+      subtitle = paste0(SCENARIO_SCOPE, "\n",
                         "Dashed lines: Medium from 3.2, High from 5.1"),
       x = "Multi-hazard risk (0 to 10)", y = NULL,
       caption = paste0(CAPTION_INFORM, "; change: INFORM Climate Change (Marzi, 2024), constant population")

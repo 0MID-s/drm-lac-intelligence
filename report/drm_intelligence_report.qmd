@@ -50,12 +50,13 @@ high      <- scores$country[sel_class %in% c("High", "Very High")][order(-sel_ri
 n_vhigh   <- sum(sel_class == "Very High", na.rm = TRUE)
 chg45 <- scores$risk_rcp45_2050 - scores$risk_baseline
 chg85 <- scores$risk_rcp85_2050 - scores$risk_baseline
-moved <- function(s) {
-  a <- as.character(scores$risk_class_baseline); b <- as.character(scores[[paste0("risk_class_", s)]])
+moved_to <- function(b) {
+  a <- as.character(scores$risk_class_baseline); b <- as.character(b)
   i <- which(!is.na(b) & a != b)
   if (length(i) == 0) return("none")
   listing(paste0(scores$country[i], " (", a[i], " to ", b[i], ")"))
 }
+moved <- function(s) moved_to(scores[[paste0("risk_class_", s)]])
 # Would half a point less vulnerability offset the rise under RCP8.5? Counted only for countries
 # with a rise, as published and with the constant conflict part taken out.
 scoring <- new.env()
@@ -66,6 +67,18 @@ offset_pub <- offset(scores$hazard_exposure_rcp85_2050)
 offset_alt <- offset(scoring$scenario_without_conflict(scores$hazard_exposure_score, scores$cc_ha_baseline, scores$cc_ha_rcp85_2050))
 stopifnot(!offset_alt[scores$iso3[rises] == "HTI"])
 largest    <- stats::setNames(sens$largest_change, sens$test)
+# The same calculation with the INFORM values of 7 December 2026, as a sensitivity test only
+edition   <- dplyr::filter(sens, kind == "edition")
+class_new <- scoring$risk_class(scoring$risk_formula(
+  scores$hazard_exposure_score, scores$vulnerability_update, scores$lack_coping_capacity_update))
+flags_new <- scoring$link_finance(dplyr::mutate(scores, sendai_e1_score = sendai_e1_update))
+ends_ta   <- scores$country[scores$fin_technical_assistance & !flags_new$fin_technical_assistance]
+new_cc    <- scores$country[!scores$fin_contingent_credit & flags_new$fin_contingent_credit]
+now_e1    <- scores$country[is.na(scores$sendai_e1_score) & !is.na(scores$sendai_e1_update)]
+# Stop if new data makes a sentence wrong that is not calculated
+stopifnot(edition$first == "HTI", at("HTI", "sendai_e1_score") == 0.5, length(new_cc) == 1, length(now_e1) == 1,
+          !any(!scores$fin_technical_assistance & flags_new$fin_technical_assistance),
+          !any(scores$fin_contingent_credit & !flags_new$fin_contingent_credit))
 caribbean <- dplyr::filter(scores, sub_region == "Caribbean")
 in_high   <- ranked$risk_class_baseline %in% c("High", "Very High")
 no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
@@ -81,15 +94,16 @@ drops       <- ranked$country[in_high & !ranked$iso3 %in% sens_high[[draws$test]
 
 # Executive Summary
 
-This report compares disaster risk in `r nrow(scores)` countries of Latin America and the Caribbean. It covers five hazards: tropical cyclone, flood, earthquake, volcano and drought. Four indices, each from 0 to 10, describe multi-hazard risk, two enabling conditions for early warning, readiness to recover, and the feasibility of mangrove-based protection. All inputs are published data, listed with edition and licence in the [appendix](#appendix-data-and-method).
+This report compares disaster risk in `r nrow(scores)` countries of Latin America and the Caribbean. It covers five hazards: tropical cyclone, flood, earthquake, volcano and drought. Four indices, each from 0 to 10, describe multi-hazard risk, two enabling conditions for early warning, readiness to recover, and the feasibility of mangrove-based protection. All inputs are published data, listed with edition and licence in the [appendix](#appendix-data-and-method). The main result uses the INFORM Risk Index 2025, version 0.7.0 of 31 March 2025.
 
-Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.
+Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.`r if (params$scenario != "baseline") paste0(" ", SCENARIO_SCOPE, ".")`
 
 - **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High. `r N_word(length(always_high))` countries are High or above in every sensitivity test: `r listing(always_high)`.
 - **Haiti ranks first in every test.** In 1,000 random draws of the hazard weights (±20%), at least `r n_word(draws$top5_kept)` of the five highest-ranked countries stay in the top five.
+- **Newer INFORM values change `r n_word(edition$class_changes)` classes, but not the first place.** INFORM updated its top-level scores on 7 December 2026 [@inform-update]. The files have no combined score per hazard, so they cannot replace the 2025 edition and serve only as a sensitivity test. With them, the rank correlation with the main result is `r f2(edition$spearman)`. The class changes are: `r moved_to(class_new)`.
 - **Hazard alone does not explain risk.** Haiti and Chile have almost the same hazard score (`r f1(at("HTI", "hazard_exposure_score"))` and `r f1(at("CHL", "hazard_exposure_score"))`), but their risk scores are `r f1(at("HTI", "risk_baseline"))` and `r f1(at("CHL", "risk_baseline"))`.
-- **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. The published score keeps a conflict part constant. Without that part the largest rises are `r f2(largest[["RCP4.5, 2050, conflict part taken out"]])` and `r f2(largest[["RCP8.5, 2050, conflict part taken out"]])`. The change covers flood, drought, malaria and dengue. It does not cover cyclone wind.
-- **`r N_word(length(no_e1))` countries have no score for their national disaster risk reduction strategy** in the Sendai Framework data used here. `r N_word(length(no_e1_hi))` of them are in the class High: `r listing(no_e1_hi)`.
+- **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. The published score keeps a conflict part constant. Without that part the largest rises are `r f2(largest[["RCP4.5, 2050, conflict part taken out"]])` and `r f2(largest[["RCP8.5, 2050, conflict part taken out"]])`. The change comes from flood, drought, malaria and dengue alone. Cyclone, earthquake, volcano, vulnerability and coping capacity stay at today's level.
+- **`r N_word(length(no_e1))` countries have no score for their national disaster risk reduction strategy** in the Sendai Framework data used here. `r N_word(length(no_e1_hi))` of them are in the class High: `r listing(no_e1_hi)`. INFORM's files of December 2026 have a score for one of the `r n_word(length(no_e1))`: `r now_e1`.
 
 ::: {.callout-note appearance="simple"}
 ## What these scores can and cannot say
@@ -158,18 +172,29 @@ plot_radar_drm(scores, countries = complete$country[1:4])
 
 # Climate Scenarios to 2050
 
-The scenarios use INFORM Climate Change, a dataset of the Joint Research Centre. It publishes the hazard and exposure score for a period around 2050 under RCP4.5 and RCP8.5 with population held constant. The change in that score is added to the baseline score of this report. Everything else stays the same.
+The scenarios use INFORM Climate Change, a dataset of the Joint Research Centre. It publishes the hazard and exposure score for a period around 2050 under RCP4.5 and RCP8.5 with population held constant. The change in that score is added to the baseline score of this report.
+
+| Part of the score | Value in the scenarios |
+|---|---|
+| River and coastal flood, drought, malaria and dengue | Projected for around 2050 |
+| Tropical cyclone, earthquake, volcano | Today's level |
+| Vulnerability, lack of coping capacity | Today's level |
+| Population and conflict in the projections | Held constant |
+
+: What changes in the scenarios {#tbl-scope}
+
+The year 2050 stands for an average over several decades: 2030 to 2069 for river flood, 2036 to 2065 for drought, and 2040 to 2069 for malaria and dengue. Coastal flood uses the sea level projected for 2050 [@jrc-method]. Malaria and dengue are not among the five hazards of this report. They cannot be taken out of the change, because the dataset has only the total score.
 
 ```{r}
 #| label: fig-scenarios
-#| fig-cap: "Risk today and around 2050."
+#| fig-cap: "Risk today and around 2050. Only flood, drought, malaria and dengue change in the scenarios; all other parts stay at today's level."
 #| fig-alt: "Dot chart of baseline risk and risk under two emission scenarios for 27 countries."
 #| fig-width: 9
 #| fig-height: 7.5
 plot_scenario_change_drm(scores)
 ```
 
-Class changes under RCP4.5: `r moved("rcp45_2050")`. Under RCP8.5: `r moved("rcp85_2050")`. The order of the countries hardly moves: the rank correlation with the baseline is above `r f2(floor(100 * min(sens$spearman[sens$test %in% c("RCP4.5, 2050", "RCP8.5, 2050")])) / 100)` in both scenarios.
+Class changes around 2050 under RCP4.5: `r moved("rcp45_2050")`. Under RCP8.5: `r moved("rcp85_2050")`. The order of the countries hardly moves: the rank correlation with the baseline is above `r f2(floor(100 * min(sens$spearman[sens$test %in% c("RCP4.5, 2050", "RCP8.5, 2050")])) / 100)` in both scenarios.
 
 Four limits matter here:
 
@@ -184,7 +209,7 @@ There is no value for 2030, because the dataset does not cover it.
 
 This index covers two conditions that a warning system needs, with equal weight:
 
-- **Strategy:** the Sendai Framework Monitor score E-1, in which governments rate the adoption and implementation of their national disaster risk reduction strategy. INFORM holds one value per country, based on reports for 2014 to 2023.
+- **Strategy:** the Sendai Framework Monitor score E-1, in which governments rate the adoption and implementation of their national disaster risk reduction strategy. INFORM holds one value per country, an average of the reports for 2014 to 2023.
 - **Reach:** the mean of internet users, mobile subscriptions (capped at 100 per 100 people) and access to electricity.
 
 It does not measure hazard monitoring, forecasting or the capacity to respond. No open dataset with values for all 27 countries was found for these.
@@ -270,15 +295,15 @@ The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015�
 # Conclusions
 
 1. **Haiti, Honduras and Guatemala stand out for social weakness more than for hazard.** Mexico and Colombia have higher hazard scores (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("COL", "hazard_exposure_score"))`, against `r f1(at("HTI", "hazard_exposure_score"))` to `r f1(at("GTM", "hazard_exposure_score"))`) but lower risk.
-2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Risk rises under RCP8.5 in `r length(rises)` countries. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
-3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score. Support for strategy and reporting should come before instruments that depend on them.
+2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Under RCP8.5, risk around 2050 rises in `r length(rises)` countries through flood, drought, malaria and dengue. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
+3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score, neither in INFORM nor in the UN SDG database [@un-sdg]. Support for strategy and reporting should come before instruments that depend on them.
 4. **Insurance markets tend to be thinner where risk is higher.** Only `r n_word(sum(ranked$ccrif_member & in_high))` of the `r n_word(sum(in_high))` countries in the class High belong to the regional risk pool CCRIF SPC: `r listing(ranked$country[ranked$ccrif_member & in_high])`.
 
 # Scores by Country
 
 ```{r}
 #| label: tbl-scores
-#| tbl-cap: "All indices, ordered by baseline risk. A dash means that a source has no value."
+#| tbl-cap: "All indices, ordered by baseline risk. A dash means that a source has no value. The 2050 columns change only flood, drought, malaria and dengue."
 ranked |>
   dplyr::transmute(
     Country = country,
@@ -340,7 +365,7 @@ $$H = \frac{10}{9}\left[10 - \left(\prod_{i=1}^{5}\left(\frac{10 - h_i}{10}\cdot
 
 **Risk class.** Low from 2.2, Medium from 3.2, High from 5.1, Very High from 6.9, applied to the score rounded to one decimal, as in INFORM. Colombia (`r formatC(at("COL", "risk_baseline"), format = "f", digits = 3)`) lies just above the point where a score rounds up to High.
 
-**Scenario.** $H_{2050} = H + (HA_{2050} - HA_{\text{baseline}})$, where $HA$ is the hazard and exposure score published by INFORM Climate Change with constant population.
+**Scenario.** $H_{2050} = H + (HA_{2050} - HA_{\text{baseline}})$, where $HA$ is the hazard and exposure score published by INFORM Climate Change with constant population. Only its parts for river and coastal flood, drought, malaria and dengue change.
 
 **Mangroves.** $0.7 \cdot 10\log_{10}(\text{ha in 2025})/6 + 0.3 \cdot T$, where $T$ runs from 0 (−50% since 2010) through 5 (no change) to 10 (+50%).
 
@@ -350,7 +375,7 @@ $$H = \frac{10}{9}\left[10 - \left(\prod_{i=1}^{5}\left(\frac{10 - h_i}{10}\cdot
 
 ```{r}
 #| label: tbl-sensitivity
-#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, High or above counts the countries that are in these classes in every draw."
+#| tbl-cap: "Change in the result when a choice made in this report is changed. Every row is compared with the baseline. For the random weights, High or above counts the countries that are in these classes in every draw. The 2050 rows change only flood, drought, malaria and dengue."
 sens |>
   dplyr::transmute(
     Test = test, Countries = countries, `Rank correlation` = formatC(spearman, format = "f", digits = 4),
@@ -363,12 +388,14 @@ sens |>
 
 The ranking is stable. The classes are less so: leaving out volcanic hazard moves `r n_word(sens$class_changes[sens$test == "Volcanic hazard left out"])` countries to another class. The number of countries that are High or above therefore depends on the method. It is `r n_word(sum(in_high))` at baseline, `r n_word(length(sens_high[["Volcanic hazard left out"]]))` without volcanic hazard and `r n_word(length(sens_high[["Arithmetic mean of the five hazards"]]))` with an arithmetic mean. In some weight draws `r listing(drops)` falls below the limit. `r N_word(length(always_high))` countries are High or above in every test: `r listing(always_high)`.
 
+**Data edition.** The main result uses the INFORM Risk Index 2025 (version 0.7.0), because its workbook has the scores per hazard, the formula and the class limits. On 30 December 2026 the Humanitarian Data Exchange offered no newer workbook, and the INFORM website was out of service. The exchange did have two newer files, updated on 7 December 2026 [@inform-update]. They hold the top-level scores and single indicators, but no combined score per hazard. The five-hazard score cannot be rebuilt from them, so they are used only as a test. With the newer vulnerability and coping capacity, the rank correlation is `r f2(edition$spearman)` and Haiti stays first. The class changes are: `r moved_to(class_new)`.
+
 ## Limits
 
 - **Own choices.** The selection of five hazards, the way the scenario change is added, their equal weights, the volcanic scale, the 70/30 split for mangroves, the equal weights in the readiness indices and the limits of the financing rules are choices of this report.
 - **The indices are not independent.** INFORM's lack of coping capacity already contains the E-1 score, government effectiveness, internet users, mobile subscriptions and access to electricity. A link between risk and the two readiness indices is therefore partly built in.
 - **People, not assets.** INFORM scores count people exposed. They say nothing about the value of buildings or crops.
-- **Self-reported data.** Governments rate their own strategy in the E-1 score.
+- **Self-reported data, averaged over years.** Governments rate their own strategy in the E-1 score. INFORM averages the reports and leaves out scores near zero. With its newer averages of December 2026, the flag for technical assistance would end for `r listing(ends_ta)`, and `r new_cc` would get the one for contingent credit. The rule is sensitive near its limit of 0.5: Haiti lies exactly on it.
 - **Old values.** ThinkHazard! levels date from 2020 and insurance premiums from 2017 to 2020. The premium for Venezuela (2019) is 0.00 in the source.
 - **Not covered.** Other hazards, such as landslide, wildfire and extreme heat. Building standards, disaster losses, public debt and the insurance protection gap are left out because no source was found that covers these countries and allows its data to be republished.
 
@@ -377,6 +404,7 @@ The ranking is stable. The classes are less so: leaving out volcanic hazard move
 This is independent work. None of the publishers named here has reviewed or endorsed it. The scores were calculated from their data and differ from the originals.
 
 - INFORM Risk Index 2025, INFORM and European Commission, Joint Research Centre, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- INFORM Risk Index, trend and indicator files of 7 December 2026, INFORM, [Humanitarian Data Exchange](https://data.humdata.org/dataset/inform-risk-index), CC BY
 - S. Marzi, *Projected Effects of Climate Change on Humanitarian Crisis within INFORM framework*, Zenodo, 2024, [doi:10.5281/zenodo.14537485](https://doi.org/10.5281/zenodo.14537485), CC BY 4.0
 - ThinkHazard!, Global Facility for Disaster Reduction and Recovery (GFDRR), hazard levels under CC BY
 - NCEI/WDS Global Significant Volcanic Eruptions Database, NOAA National Centers for Environmental Information, [doi:10.7289/V5JW8BSH](https://doi.org/10.7289/V5JW8BSH)

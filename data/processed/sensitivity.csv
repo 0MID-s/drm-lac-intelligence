@@ -4,6 +4,7 @@ alternative,Volcanic hazard left out,27,0.9676,5,HTI,6,0.4218,ECU VEN GTM HND NI
 alternative,"Volcanic classes scored 3.3, 6.7 and 10",27,0.989,4,HTI,0,0.2873,BOL COL ECU PER VEN GTM HND NIC HTI
 alternative,Flood = higher of river and coastal flood,27,0.989,5,HTI,1,0.5297,BOL COL ECU PER VEN GTM HND NIC HTI
 alternative,Arithmetic mean of the five hazards,27,0.9884,5,HTI,4,0.5329,VEN GTM HND NIC HTI
+edition,Vulnerability and coping capacity as of December 2026,27,0.9524,4,HTI,3,0.4941,BOL COL ECU PER VEN GTM HND DOM HTI
 scenario,"RCP4.5, 2050",26,0.9966,5,HTI,1,0.203,BOL COL ECU PER VEN GTM HND NIC HTI
 scenario,"RCP8.5, 2050",26,0.9925,5,HTI,1,0.2969,BOL COL ECU PER VEN GTM HND NIC HTI
 scenario,"RCP4.5, 2050, conflict part taken out",26,0.9802,5,HTI,1,0.4195,BOL COL ECU PER VEN GTM HND NIC HTI

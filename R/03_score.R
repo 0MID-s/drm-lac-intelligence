@@ -146,7 +146,9 @@ scenario_without_conflict <- function(hazard_exposure, cc_baseline, cc_scenario)
 #'
 #' 1. Hazard weights drawn at random within +/- `spread` of equal weights.
 #' 2. Named alternatives for the choices that are not taken from INFORM.
-#' 3. The two scenarios, as scored and with the conflict part taken out, for the countries
+#' 3. The vulnerability and coping capacity that INFORM updated in December 2026. It published
+#'    no hazard scores with them, so the 2025 edition stays the baseline.
+#' 4. The two scenarios, as scored and with the conflict part taken out, for the countries
 #'    that have a projection.
 #' Every row is compared with the baseline. `largest_change` is the largest change of a risk
 #' score in points, up or down. `high_countries` lists the countries in the class
@@ -154,8 +156,8 @@ scenario_without_conflict <- function(hazard_exposure, cc_baseline, cc_scenario)
 sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
   base <- lac$risk_baseline
   top5 <- lac$iso3[order(-base)][1:5]
-  compare <- function(he, label, kind) {
-    r  <- risk_formula(he, lac$vulnerability, lac$lack_coping_capacity)
+  compare <- function(he, label, kind, vulnerability = lac$vulnerability, coping = lac$lack_coping_capacity) {
+    r  <- risk_formula(he, vulnerability, coping)
     ok <- !is.na(r)
     dplyr::tibble(
       kind = kind, test = label, countries = sum(ok),
@@ -182,6 +184,8 @@ sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
     compare(rowMeans(lac[HAZARD_COLS]), "Arithmetic mean of the five hazards", "alternative")
   )
   he0 <- lac$hazard_exposure_score
+  edition <- compare(he0, "Vulnerability and coping capacity as of December 2026", "edition",
+                     lac$vulnerability_update, lac$lack_coping_capacity_update)
   scenarios <- dplyr::bind_rows(
     compare(he0 + lac$ha_change_rcp45_2050, "RCP4.5, 2050", "scenario"),
     compare(he0 + lac$ha_change_rcp85_2050, "RCP8.5, 2050", "scenario"),
@@ -198,6 +202,7 @@ sensitivity_test <- function(lac, n_draws = 1000, spread = 0.20, seed = 42) {
       largest_change = max(largest_change),
       high_countries = paste(Reduce(intersect, strsplit(high_countries, " ")), collapse = " ")),
     alternatives,
+    edition,
     scenarios
   )
 }

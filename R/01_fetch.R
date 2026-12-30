@@ -36,8 +36,9 @@ COUNTRY_NAMES <- c(
 )
 
 RAW_FILES <- c(
-  "countries_lac.csv", "inform_lac.csv", "inform_cc_lac.csv", "thinkhazard_lac.csv",
-  "volcano_lac.csv", "gmw_lac.csv", "worldbank_lac.csv", "social_protection_lac.csv"
+  "countries_lac.csv", "inform_lac.csv", "inform_update_lac.csv", "inform_cc_lac.csv",
+  "thinkhazard_lac.csv", "volcano_lac.csv", "gmw_lac.csv", "worldbank_lac.csv",
+  "social_protection_lac.csv"
 )
 
 # ── Source register ───────────────────────────────────────────────────────────
@@ -51,6 +52,18 @@ SOURCE_REGISTER <- tibble::tribble(
   "https://data.humdata.org/dataset/f5ec2ee7-8a1b-49b4-864b-70bdb582a022/resource/11a789fc-e9b3-48c6-b1e6-260959799220/download/inform_risk_2025_v070.xlsx",
   "CC BY 4.0", "https://data.humdata.org/dataset/inform-risk-index",
   "df5c7dec0a94876629509a3a369107dbe2f9a5f6567f803af9e2a05c88b02749",
+
+  "inform_trend", "INFORM / European Commission Joint Research Centre",
+  "INFORM Risk Index, trend data (inform_risk_index_trends.csv)",
+  "File updated 7 December 2026, values for 2025",
+  "https://data.humdata.org/dataset/f5ec2ee7-8a1b-49b4-864b-70bdb582a022/resource/b1d4a203-ef6e-44f7-9895-17c127aeaaee/download/inform_risk_index_trends.csv",
+  "CC BY", "https://data.humdata.org/dataset/inform-risk-index", NA,
+
+  "inform_indicators", "INFORM / European Commission Joint Research Centre",
+  "INFORM Risk Index, indicator values (inform_risk_index.csv)",
+  "File updated 7 December 2026",
+  "https://data.humdata.org/dataset/f5ec2ee7-8a1b-49b4-864b-70bdb582a022/resource/7467184f-ac86-4b4a-895c-27c8ad7179ee/download/inform_risk_index.csv",
+  "CC BY", "https://data.humdata.org/dataset/inform-risk-index", NA,
 
   "inform_cc", "European Commission Joint Research Centre (S. Marzi)",
   "Projected Effects of Climate Change on Humanitarian Crisis within INFORM framework",
@@ -389,11 +402,45 @@ fetch_social_protection <- function(src_dir) {
   dplyr::arrange(d, match(iso3, LAC_ISO3))
 }
 
+# ── Section 9: newer INFORM values ───────────────────────────────────────────
+# The files have no hazard scores, so they cannot replace the 2025 workbook. They are used
+# only to test how far the results depend on the data edition.
+
+# The indicator file gives E-1 twice per country under one name: the score itself (0 to 1) and
+# INFORM's rescaled value (0 to 10, 10 is worst). INFORM rescales from 0.15 to 1 (limits in the
+# sheet "Lack of Coping Capacity" of the 2025 workbook), so the score can be told from the other.
+pick_e1_score <- function(pair) {
+  rescaled <- function(x) round(pmin(pmax((1 - x) / (1 - 0.15) * 10, 0), 10), 1)
+  is_score <- pair <= 1 & abs(rev(pair) - rescaled(pair)) < 0.11
+  if (length(pair) != 2 || sum(is_score) != 1) {
+    stop("INFORM indicator file: E-1 score not recognised in ", paste(pair, collapse = ", "), call. = FALSE)
+  }
+  round(pair[is_score], 4)
+}
+
+fetch_inform_update <- function(src_dir) {
+  trend_file     <- download_source(register_row("inform_trend")$url, file.path(src_dir, "inform_risk_index_trends.csv"))
+  indicator_file <- download_source(register_row("inform_indicators")$url, file.path(src_dir, "inform_risk_index.csv"))
+  trend <- readr::read_csv(trend_file, show_col_types = FALSE) |>
+    dplyr::filter(Iso3 %in% LAC_ISO3, GNAYear == max(GNAYear), IndicatorId %in% c("VU", "CC")) |>
+    dplyr::select(iso3 = Iso3, year = GNAYear, IndicatorId, IndicatorScore) |>
+    tidyr::pivot_wider(names_from = IndicatorId, values_from = IndicatorScore)
+  e1 <- readr::read_csv(indicator_file, show_col_types = FALSE) |>
+    dplyr::filter(Iso3 %in% LAC_ISO3, startsWith(IndicatorName, "SFM Indicator E-1 Score")) |>
+    dplyr::group_by(iso3 = Iso3) |>
+    dplyr::summarise(sendai_e1_score = pick_e1_score(IndicatorScore))
+  require_all_countries(trend$iso3, "INFORM trend file")
+  dplyr::left_join(trend, e1, by = "iso3") |>
+    dplyr::select(iso3, year, vulnerability = VU, lack_coping_capacity = CC, sendai_e1_score) |>
+    dplyr::arrange(match(iso3, LAC_ISO3))
+}
+
 # ── Refresh and check ─────────────────────────────────────────────────────────
 
 FETCHERS <- list(
   "countries_lac.csv"         = list(fun = fetch_countries,         ids = c("m49", "ccrif")),
   "inform_lac.csv"            = list(fun = fetch_inform,            ids = "inform"),
+  "inform_update_lac.csv"     = list(fun = fetch_inform_update,     ids = c("inform_trend", "inform_indicators")),
   "inform_cc_lac.csv"         = list(fun = fetch_inform_cc,         ids = "inform_cc"),
   "thinkhazard_lac.csv"       = list(fun = fetch_thinkhazard,       ids = "thinkhazard"),
   "volcano_lac.csv"           = list(fun = fetch_volcano,           ids = "volcano"),
@@ -417,7 +464,8 @@ refresh_raw_data <- function(src_dir = here::here("data/raw/source"),
   register <- dplyr::select(SOURCE_REGISTER, -sha256_fixed)
   register$retrieved <- as.character(Sys.Date())
   register$sha256    <- SOURCE_REGISTER$sha256_fixed
-  single <- c(ilo = "ilostat_sdg_0131.csv", m49 = "m49.html", ccrif = "ccrif_members.html")
+  single <- c(ilo = "ilostat_sdg_0131.csv", m49 = "m49.html", ccrif = "ccrif_members.html",
+              inform_trend = "inform_risk_index_trends.csv", inform_indicators = "inform_risk_index.csv")
   for (id in names(single)) {
     register$sha256[register$id == id] <-
       digest::digest(file = file.path(src_dir, single[[id]]), algo = "sha256")

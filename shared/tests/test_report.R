@@ -9,6 +9,9 @@ scores    <- readr::read_csv(here::here("data/processed/scores_intermediate.csv"
 readme    <- readLines(here::here("README.md"), warn = FALSE)
 two       <- function(x) ifelse(is.na(x), "\u2013", formatC(x, format = "f", digits = 2))
 
+main_text <- gsub("\\s+", " ", xml2::xml_text(xml2::xml_find_first(page, "//main")))
+SCOPE     <- "flood, drought, malaria and dengue"
+
 table_with <- function(header) {
   for (t in xml2::xml_find_all(page, "//table")) {
     rows <- lapply(xml2::xml_find_all(t, ".//tr"), function(r) trimws(xml2::xml_text(xml2::xml_find_all(r, "./th|./td"))))
@@ -69,11 +72,45 @@ test_that("report and README give the projected change under both methods", {
   largest_alt <- two(max((alt * s$vulnerability * s$lack_coping_capacity)^(1 / 3) - s$risk_baseline))
   offsets <- function(he) sum(he * (s$vulnerability - 0.5) <= s$hazard_exposure_score * s$vulnerability)
   text <- gsub("\\s+", " ", xml2::xml_text(xml2::xml_find_first(page, "//main")))
-  expect_match(text, sprintf("Risk rises under RCP8.5 in %d countries.", nrow(s)), fixed = TRUE)
+  expect_match(text, sprintf("Under RCP8.5, risk around 2050 rises in %d countries through %s.", nrow(s), SCOPE), fixed = TRUE)
   expect_match(text, sprintf("would offset the rise in %d of them.", offsets(s$hazard_exposure_rcp85_2050)), fixed = TRUE)
   expect_match(text, sprintf("it would do so in only %d, and Haiti is not among them", offsets(alt)), fixed = TRUE)
   expect_match(text, sprintf("the largest rise under RCP8.5 is %s points instead of %s", largest_alt, largest_pub), fixed = TRUE)
-  line <- grep("The projected change to 2050 is small", readme, value = TRUE)
+  line <- grep("The projected change to 2050 from", readme, value = TRUE)
   expect_match(line, sprintf("at most %s points under RCP8.5", largest_pub), fixed = TRUE)
   expect_match(line, sprintf("the largest rise is %s.", largest_alt), fixed = TRUE)
+})
+
+test_that("report and README say which INFORM edition is used and what the newer files change", {
+  sens    <- readr::read_csv(here::here("data/processed/sensitivity.csv"), show_col_types = FALSE)
+  rho     <- two(sens$spearman[sens$kind == "edition"])
+  risk    <- (scores$hazard_exposure_score * scores$vulnerability_update * scores$lack_coping_capacity_update)^(1 / 3)
+  classes <- c("Very Low", "Low", "Medium", "High", "Very High")[findInterval(round(risk, 1) + 1e-9, c(2.2, 3.2, 5.1, 6.9)) + 1]
+  i       <- which(classes != scores$risk_class_baseline)
+  changes <- sprintf("%s (%s to %s)", scores$country[i], scores$risk_class_baseline[i], classes[i])
+  md      <- paste(readme, collapse = " ")
+  for (text in c(main_text, md)) {
+    expect_match(text, "The main result uses the INFORM Risk Index 2025, version 0.7.0 of 31 March 2025", fixed = TRUE)
+    expect_match(text, "no combined score per hazard", fixed = TRUE)
+    expect_match(text, "only as a (sensitivity )?test")
+    expect_match(text, paste("the rank correlation with the main result is", rho), fixed = TRUE)
+    for (change in changes) expect_match(text, change, fixed = TRUE)
+  }
+  expect_length(i, 3)
+  expect_match(grep("change class: ", readme, value = TRUE), "^- Three countries")
+})
+
+test_that("every scenario statement says what the projections change", {
+  outside <- "[not(ancestor::section[@id='climate-scenarios-to-2050'])]"
+  nodes   <- xml2::xml_find_all(page, paste0("//main//", c("li", "p", "caption", "figcaption"), outside, collapse = " | "))
+  hits    <- grep("under RCP|2050 (columns|rows)|around 2050", gsub("\\s+", " ", xml2::xml_text(nodes)), value = TRUE)
+  expect_gte(length(hits), 4)
+  expect_identical(hits[!grepl(SCOPE, hits, fixed = TRUE)], character(0))
+  section <- xml2::xml_text(xml2::xml_find_first(page, "//section[@id='climate-scenarios-to-2050']"))
+  for (x in c("Today.s level", "2030 to 2069 for river flood", "2036 to 2065 for drought", "2040 to 2069 for malaria and dengue")) {
+    expect_match(section, x)
+  }
+  lines <- grep("under RCP|2050 columns", readme, value = TRUE)
+  expect_gte(length(lines), 4)
+  expect_identical(lines[!grepl(SCOPE, lines, fixed = TRUE)], character(0))
 })
