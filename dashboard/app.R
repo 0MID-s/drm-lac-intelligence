@@ -1,6 +1,6 @@
-# DRM Risk Intelligence Platform — Shiny Dashboard
-# Full implementation: choropleth map, risk matrix scatter, radar chart
-# Scenario/year controls with bidirectional country selection sync
+# DRM Risk Intelligence Platform — Shiny dashboard
+# Map of the risk class, risk matrix and country profile for one scenario at a time.
+# Run from the repo root: shiny::runApp("dashboard")
 
 # =============================================================================
 # SECTION 1 — Library imports and constants
@@ -16,140 +16,150 @@ library(sf)
 library(rnaturalearth)
 library(rnaturalearthdata)
 
-RADAR_DIMS   <- c("hazard_composite", "exposure_score", "vulnerability_score",
-                  "ews_readiness_score", "nbs_feasibility_score", "recovery_readiness_score")
-RADAR_LABELS <- c("Hazard", "Exposure", "Vulnerability", "EWS Readiness", "NbS Feasibility", "Recovery")
-IDB_NAVY     <- "#003366"
-IDB_CYAN     <- "#00A1D6"
+NAVY <- "#003366"
+CYAN <- "#00A1D6"
+
+# The only scenarios and horizon for which the sources publish values
+SCENARIOS <- c("Baseline" = "baseline", "RCP4.5, 2050" = "rcp45_2050", "RCP8.5, 2050" = "rcp85_2050")
+
+# Same colours as in R/03_visualise.R. Repeated here because the dashboard folder must run alone.
+RISK_CLASS_COLOURS <- c("Very Low" = "#DCE9ED", "Low" = "#AED9E0", "Medium" = "#2E86AB",
+                        "High" = "#E8A838", "Very High" = "#C0392B")
+REGION_COLOURS <- c("South America" = "#1B4F72", "Central America" = "#2E86AB", "Caribbean" = "#E8A838")
+REGION_SYMBOLS <- c("South America" = "circle", "Central America" = "triangle-up", "Caribbean" = "square")
+
+# All five axes point the same way: further out is worse
+RADAR_DIMS   <- c("hazard_selected", "vulnerability", "lack_coping_capacity", "ews_shortfall", "recovery_shortfall")
+RADAR_LABELS <- c("Hazard and exposure", "Vulnerability", "Lack of coping capacity",
+                  "Early-warning shortfall", "Recovery shortfall")
+
+# Too small to see or click as polygons
+SMALL_ISLANDS <- c("ATG", "BRB", "GRD", "LCA", "VCT", "TTO")
 
 # =============================================================================
 # SECTION 2 — Data load at startup (once)
 # =============================================================================
 
-# Resolve data path relative to app.R's own location so the file can be
-# sourced from any working directory (e.g. testthat test runner with chdir=TRUE).
-# When run via shiny::runApp("dashboard/"), Shiny sets cwd to dashboard/.
-# When sourced with chdir=TRUE, cwd is also set to dashboard/.
-# Therefore "data/scores_intermediate.csv" always resolves correctly.
+# shiny::runApp("dashboard") and source(..., chdir = TRUE) both set the working directory
+# to dashboard/, so this relative path resolves in the app and in the tests.
 .csv_path <- "data/scores_intermediate.csv"
 
-scores_full <- readr::read_csv(.csv_path, show_col_types = FALSE)
+scores_full <- readr::read_csv(.csv_path, show_col_types = FALSE, na = "")
 world_sf    <- rnaturalearth::ne_countries(scale = "medium", returnclass = "sf")
-lac_isos    <- unique(scores_full$iso3)
+study_isos  <- unique(scores_full$iso3)
 
 # =============================================================================
 # SECTION 3 — Helper functions
 # =============================================================================
 
-composite_col <- function(scenario, year) {
-  paste0("composite_", scenario, "_", year)
+fmt1 <- function(x) ifelse(is.na(x), "no value", formatC(x, format = "f", digits = 1))
+
+#' Scores with the values of one scenario in the columns risk_selected, class_selected
+#' and hazard_selected
+scenario_data <- function(df, scenario) {
+  if (!scenario %in% SCENARIOS) stop("unknown scenario: ", scenario)
+  hazard <- if (scenario == "baseline") "hazard_exposure_score" else paste0("hazard_exposure_", scenario)
+  dplyr::mutate(
+    df,
+    risk_selected      = .data[[paste0("risk_", scenario)]],
+    class_selected     = factor(.data[[paste0("risk_class_", scenario)]], levels = names(RISK_CLASS_COLOURS)),
+    hazard_selected    = .data[[hazard]],
+    social             = sqrt(vulnerability * lack_coping_capacity),
+    ews_shortfall      = 10 - ews_enablers_score,
+    recovery_shortfall = 10 - recovery_readiness_score
+  )
 }
 
-build_scatter_plot <- function(df) {
-  # Sub-region colour map — single trace to avoid multi-trace restyle complexity
-  marker_colors <- dplyr::recode(
-    df$sub_region,
-    "South America"   = "#1B4F72",
-    "Central America" = "#2E86AB",
-    "Caribbean SIDS"  = "#E8A838",
-    "Mexico"          = "#C0392B",
-    .default = "#888888"
+popup_text <- function(df) {
+  paste0(
+    "<strong>", df$country, "</strong><br/>",
+    "Risk: ", fmt1(df$risk_selected),
+    ifelse(is.na(df$class_selected), " (no projection published)", paste0(" (", df$class_selected, ")")), "<br/>",
+    "Early-warning enablers: ", ifelse(is.na(df$ews_enablers_score), "no E-1 score", fmt1(df$ews_enablers_score)), "<br/>",
+    "Recovery readiness: ", fmt1(df$recovery_readiness_score), "<br/>",
+    "Instruments to examine: ", df$finance_options
   )
+}
 
-  sizeref <- 2 * max(df$exposure_score, na.rm = TRUE) / (14^2)
+build_scatter_plot <- function(df, selected_iso = "") {
+  df <- dplyr::filter(df, !is.na(hazard_selected))
+  df$sub_region <- factor(df$sub_region, levels = names(REGION_COLOURS))
+  limits <- data.frame(x = seq(1.5, 8, by = 0.05))
 
-  plot_ly(
-    data       = df,
-    x          = ~hazard_composite,
-    y          = ~vulnerability_score,
-    type       = "scatter",
-    mode       = "markers",
-    marker     = list(
-      size      = ~exposure_score,
-      sizemode  = "area",
-      sizeref   = sizeref,
-      color     = marker_colors,
-      line      = list(width = 0, color = "white")
-    ),
-    text       = ~paste0(
-      country, "<br>",
-      "Hazard: ", round(hazard_composite, 3), "<br>",
-      "Vuln: ", round(vulnerability_score, 3), "<br>",
-      "Sub-region: ", sub_region
-    ),
-    hoverinfo  = "text",
-    customdata = ~iso3,
-    showlegend = FALSE
-  ) %>%
+  # INFORM rounds to one decimal before it assigns a class: High begins at 5.05, Medium at 3.15
+  p <- plot_ly() %>%
+    add_lines(data = limits, x = ~x, y = ~sqrt(5.05^3 / x), name = "High above this line",
+              line = list(color = "#8A949B", width = 1, dash = "dash"), hoverinfo = "skip") %>%
+    add_lines(data = limits, x = ~x, y = ~sqrt(3.15^3 / x), name = "Medium above this line",
+              line = list(color = "#8A949B", width = 1, dash = "dot"), hoverinfo = "skip") %>%
+    add_markers(
+      data = df, x = ~hazard_selected, y = ~social,
+      color = ~sub_region, colors = REGION_COLOURS, symbol = ~sub_region, symbols = REGION_SYMBOLS,
+      marker = list(size = 11, line = list(width = 1, color = "white")),
+      text = ~paste0(country, "<br>Hazard and exposure: ", fmt1(hazard_selected),
+                     "<br>Vulnerability: ", fmt1(vulnerability),
+                     "<br>Lack of coping capacity: ", fmt1(lack_coping_capacity),
+                     "<br>Risk: ", fmt1(risk_selected), " (", class_selected, ")"),
+      hoverinfo = "text"
+    )
+
+  sel <- df[df$iso3 == selected_iso, ]
+  if (nrow(sel) == 1) {
+    p <- p %>% add_markers(
+      data = sel, x = ~hazard_selected, y = ~social, name = sel$country, hoverinfo = "skip",
+      marker = list(size = 18, color = "rgba(0,0,0,0)", line = list(width = 3, color = NAVY))
+    )
+  }
+
+  p %>%
     layout(
-      title  = list(text = "Risk Matrix", font = list(color = IDB_NAVY)),
-      xaxis  = list(title = "Hazard Composite [0\u20131]", range = c(0, 1)),
-      yaxis  = list(title = "Vulnerability [0\u20131]", range = c(0, 1)),
-      showlegend = FALSE,
+      title  = list(text = "Risk matrix", font = list(color = NAVY)),
+      xaxis  = list(title = "Hazard and exposure (0 to 10)", range = c(1.5, 8)),
+      yaxis  = list(title = "Vulnerability and lack of coping capacity (0 to 10)", range = c(1.5, 8)),
+      legend = list(orientation = "h", y = -0.25),
       margin = list(t = 30, b = 50, l = 60, r = 20)
-    )
+    ) %>%
+    # Materialise the traces: plotly fills $x$data only after plotly_build
+    plotly_build()
 }
 
-build_radar_plot <- function(df, selected_country, country2 = NULL) {
-  # Compute LAC average trace
-  lac_avg <- colMeans(df[, RADAR_DIMS], na.rm = TRUE)
-  r_avg   <- c(lac_avg, lac_avg[1])
-  theta   <- c(RADAR_LABELS, RADAR_LABELS[1])
-
-  p <- plot_ly(
-    type      = "scatterpolar",
-    r         = r_avg,
-    theta     = theta,
-    fill      = "toself",
-    fillcolor = "rgba(0,161,214,0.20)",
-    line      = list(color = IDB_CYAN),
-    name      = "LAC Average"
+#' One closed polygon per country. An axis without a value is left out, not drawn as zero.
+radar_trace <- function(p, values, name, fill, line) {
+  ok  <- !is.na(values)
+  r   <- unname(values[ok])
+  gap <- c(if (is.na(values[["hazard_selected"]])) "no projection", if (is.na(values[["ews_shortfall"]])) "no E-1 score")
+  add_trace(
+    p, type = "scatterpolar", mode = "lines+markers",
+    r = c(r, r[1]), theta = c(RADAR_LABELS[ok], RADAR_LABELS[ok][1]),
+    fill = "toself", fillcolor = fill, line = list(color = line), marker = list(color = line),
+    name = if (all(ok)) name else paste0(name, " (", paste(gap, collapse = ", "), ")")
   )
+}
 
-  # Add selected country trace (country 1)
-  if (!is.null(selected_country) && nchar(selected_country) > 0) {
-    row1 <- df[df$country == selected_country, RADAR_DIMS]
-    if (nrow(row1) > 0) {
-      r1 <- c(unlist(row1[1, ]), unlist(row1[1, 1]))
-      p  <- p %>% add_trace(
-        type      = "scatterpolar",
-        r         = r1,
-        theta     = theta,
-        fill      = "toself",
-        fillcolor = "rgba(0,51,102,0.35)",
-        line      = list(color = IDB_NAVY),
-        name      = selected_country
-      )
-    }
+build_radar_plot <- function(df, selected_country = NULL, country2 = NULL) {
+  values_of <- function(country) unlist(df[df$country == country, RADAR_DIMS])
+  wanted    <- function(country) !is.null(country) && country %in% df$country
+
+  p <- plot_ly() %>%
+    radar_trace(colMeans(df[, RADAR_DIMS], na.rm = TRUE), "Average of the countries",
+                "rgba(0,161,214,0.20)", CYAN)
+  if (wanted(selected_country)) {
+    p <- radar_trace(p, values_of(selected_country), selected_country, "rgba(0,51,102,0.25)", NAVY)
+  }
+  if (wanted(country2)) {
+    p <- radar_trace(p, values_of(country2), country2, "rgba(232,168,56,0.25)", "#E8A838")
   }
 
-  # Add compare country trace (country 2)
-  if (!is.null(country2) && nchar(country2) > 0) {
-    row2 <- df[df$country == country2, RADAR_DIMS]
-    if (nrow(row2) > 0) {
-      r2 <- c(unlist(row2[1, ]), unlist(row2[1, 1]))
-      p  <- p %>% add_trace(
-        type      = "scatterpolar",
-        r         = r2,
-        theta     = theta,
-        fill      = "toself",
-        fillcolor = "rgba(232,168,56,0.35)",
-        line      = list(color = "#E8A838"),
-        name      = country2
-      )
-    }
-  }
-
-  p <- p %>%
+  p %>%
     layout(
-      polar      = list(radialaxis = list(visible = TRUE, range = c(0, 1))),
+      title      = list(text = "Country profile: further out is worse", font = list(color = NAVY)),
+      polar      = list(radialaxis = list(visible = TRUE, range = c(0, 10)),
+                        angularaxis = list(categoryorder = "array", categoryarray = RADAR_LABELS)),
       showlegend = TRUE,
-      margin     = list(t = 30)
-    )
-
-  # Materialise trace data so that result$x$data reflects actual traces
-  # (plotly lazy-evaluates attrs into $x$data only after plotly_build).
-  plotly_build(p)
+      legend     = list(orientation = "h", y = -0.15),
+      margin     = list(t = 50)
+    ) %>%
+    plotly_build()
 }
 
 # =============================================================================
@@ -160,8 +170,8 @@ ui <- bslib::page_navbar(
   title = "DRM Risk Intelligence \u2014 LAC",
   theme = bslib::bs_theme(
     version   = 5,
-    primary   = IDB_NAVY,
-    secondary = IDB_CYAN,
+    primary   = NAVY,
+    secondary = CYAN,
     bg        = "#FFFFFF",
     fg        = "#2C2C2C"
   ),
@@ -169,34 +179,28 @@ ui <- bslib::page_navbar(
   bslib::nav_panel(
     "Dashboard",
 
-    # Control bar — scenario, year, country, compare country
+    # Control bar — scenario, country, compare country
     bslib::card(
       bslib::card_body(
         fluidRow(
-          column(3, selectInput(
-            "scenario", "Scenario",
-            choices  = c("Baseline" = "baseline", "RCP 4.5" = "rcp45", "RCP 8.5" = "rcp85"),
-            selected = "baseline"
-          )),
-          column(3, selectInput(
-            "year", "Year",
-            choices  = c("2024", "2030", "2050"),
-            selected = "2024"
-          )),
-          column(3, selectInput(
+          column(4, selectInput("scenario", "Scenario", choices = SCENARIOS, selected = "baseline")),
+          column(4, selectInput(
             "country_select", "Country",
             choices  = c("(None)" = "", sort(scores_full$country)),
             selected = ""
           )),
-          column(3, selectInput(
-            "country2_select", "Compare Country",
+          column(4, selectInput(
+            "country2_select", "Compare country",
             choices  = c("(None)" = "", sort(scores_full$country)),
             selected = ""
           ))
         )
       ),
       bslib::card_footer(
-        "Data note: the World Bank figures are real, but the hazard and risk inputs are synthetic, and the losses and mangrove areas were typed by hand. The rankings show the method and are not findings about real countries."
+        "Screening scores for 27 countries, for comparison only. Data: INFORM Risk Index 2025, INFORM Climate Change,",
+        "ThinkHazard!, NOAA NCEI, World Bank and ILO. The change to 2050 covers flood, drought, malaria and dengue with",
+        "population held constant. It does not cover cyclone wind, and it is zero for four small islands that climate models",
+        "do not resolve. Antigua and Barbuda has no published projection."
       )
     ),
 
@@ -209,8 +213,8 @@ ui <- bslib::page_navbar(
     bslib::card(
       bslib::layout_columns(
         col_widths = c(6, 6),
-        plotlyOutput("scatter", height = "420px"),
-        plotlyOutput("radar",   height = "420px")
+        plotlyOutput("scatter", height = "460px"),
+        plotlyOutput("radar",   height = "460px")
       )
     )
   )
@@ -222,120 +226,85 @@ ui <- bslib::page_navbar(
 
 server <- function(input, output, session) {
 
-  # --- Reactive: composite column name ---
-  composite_col_r <- reactive({
-    composite_col(input$scenario, input$year)
-  })
+  # --- Reactive: scores of the chosen scenario ---
+  scores_reactive <- reactive(scenario_data(scores_full, input$scenario))
 
-  # --- Reactive: scores with active composite aliased as composite_selected ---
-  scores_reactive <- reactive({
-    col <- composite_col_r()
-    dplyr::mutate(scores_full, composite_selected = .data[[col]])
-  })
+  class_palette <- colorFactor(RISK_CLASS_COLOURS, levels = names(RISK_CLASS_COLOURS),
+                               ordered = TRUE, na.color = "#BDBDBD")
 
   # --- Map: initial render ---
   output$map <- renderLeaflet({
     leaflet() %>%
       addProviderTiles("CartoDB.Positron") %>%
+      addLegend("bottomleft", colors = c(unname(RISK_CLASS_COLOURS), "#BDBDBD"),
+                labels = c(names(RISK_CLASS_COLOURS), "No projection"),
+                title = "Risk class", opacity = 0.85) %>%
       setView(lng = -75, lat = 5, zoom = 3)
   })
 
-  # --- Map: update choropleth fill on scenario/year change ---
+  # --- Map: update the fill when the scenario changes ---
   observe({
-    df  <- scores_reactive()
-    pal <- colorNumeric(
-      palette  = c(IDB_CYAN, IDB_NAVY),
-      domain   = c(0, 1),
-      na.color = "#E8E8E8"
-    )
-    joined <- dplyr::left_join(world_sf, df, by = c("iso_a3" = "iso3"))
+    df       <- scores_reactive()
+    df$popup <- popup_text(df)
+    joined   <- dplyr::inner_join(world_sf[, c("iso_a3", "label_x", "label_y")], df, by = c("iso_a3" = "iso3"))
+    islands  <- sf::st_drop_geometry(joined[joined$iso_a3 %in% SMALL_ISLANDS, ])
 
     leafletProxy("map", session) %>%
       clearShapes() %>%
+      clearMarkers() %>%
       addPolygons(
         data             = joined,
-        fillColor        = ~pal(composite_selected),
+        fillColor        = ~class_palette(class_selected),
         weight           = 0.5,
         color            = "white",
         fillOpacity      = 0.75,
         layerId          = ~iso_a3,
-        highlightOptions = highlightOptions(weight = 2, color = IDB_NAVY, bringToFront = TRUE),
-        popup            = ~ifelse(
-          iso_a3 %in% lac_isos,
-          paste0(
-            "<strong>", name_long, "</strong><br/>",
-            "Composite Risk: ", round(composite_selected, 3), "<br/>",
-            "EWS Tier: ", ews_gap_tier, "<br/>",
-            "Protection Gap: ", round(protection_gap * 100, 1), "%"
-          ),
-          paste0("<strong>", name_long, "</strong><br/>(Outside LAC scope)")
-        )
+        highlightOptions = highlightOptions(weight = 2, color = NAVY, bringToFront = TRUE),
+        popup            = ~popup
+      ) %>%
+      addCircleMarkers(
+        data = islands, lng = ~label_x, lat = ~label_y, radius = 5,
+        fillColor = ~class_palette(class_selected), fillOpacity = 0.9,
+        color = "white", weight = 1, layerId = ~iso_a3, popup = ~popup
       )
   })
 
   # --- Map click -> update Country dropdown ---
-  observeEvent(input$map_shape_click, {
-    clicked_iso <- input$map_shape_click$id
-    if (!is.null(clicked_iso) && clicked_iso %in% lac_isos) {
-      clicked_country <- scores_full$country[scores_full$iso3 == clicked_iso][1]
-      updateSelectInput(session, "country_select", selected = clicked_country)
+  select_clicked <- function(clicked_iso) {
+    if (!is.null(clicked_iso) && clicked_iso %in% study_isos) {
+      updateSelectInput(session, "country_select",
+                        selected = scores_full$country[scores_full$iso3 == clicked_iso][1])
     }
+  }
+  observeEvent(input$map_shape_click,  select_clicked(input$map_shape_click$id))
+  observeEvent(input$map_marker_click, select_clicked(input$map_marker_click$id))
+
+  selected_iso <- reactive({
+    iso <- scores_full$iso3[scores_full$country == input$country_select]
+    if (length(iso) == 1) iso else ""
   })
 
-  # --- Country dropdown -> pan map to country centroid ---
+  # --- Country dropdown -> pan map to the country ---
   observeEvent(input$country_select, {
-    req(input$country_select != "")
-    row <- scores_full[scores_full$country == input$country_select, ]
-    if (nrow(row) > 0) {
-      iso        <- row$iso3[1]
-      country_sf <- world_sf[world_sf$iso_a3 == iso, ]
-      if (nrow(country_sf) > 0) {
-        centroid <- sf::st_centroid(sf::st_geometry(country_sf))
-        coords   <- sf::st_coordinates(centroid)
-        leafletProxy("map", session) %>%
-          setView(lng = coords[1], lat = coords[2], zoom = 5)
-      }
-    }
+    req(selected_iso() != "")
+    place <- sf::st_drop_geometry(world_sf[world_sf$iso_a3 == selected_iso(), c("label_x", "label_y")])
+    leafletProxy("map", session) %>%
+      setView(lng = place$label_x[1], lat = place$label_y[1],
+              zoom = if (selected_iso() %in% SMALL_ISLANDS) 8 else 5)
   })
 
-  # --- Scatter: full render on scenario/year change ---
-  output$scatter <- renderPlotly({
-    build_scatter_plot(scores_reactive())
-  })
+  output$scatter <- renderPlotly(build_scatter_plot(scores_reactive(), selected_iso()))
 
-  # --- Scatter: highlight selected country via restyle (no full redraw) ---
-  observeEvent(input$country_select, {
-    df      <- scores_reactive()
-    sel_iso <- if (input$country_select == "") "" else
-      scores_full$iso3[scores_full$country == input$country_select][1]
-    widths  <- ifelse(!is.na(df$iso3) & df$iso3 == sel_iso, 3, 0)
-    colors  <- ifelse(!is.na(df$iso3) & df$iso3 == sel_iso, IDB_NAVY, "white")
-    plotlyProxy("scatter", session) %>%
-      plotlyProxyInvoke(
-        "restyle",
-        list("marker.line.width" = list(widths),
-             "marker.line.color" = list(colors)),
-        list(0)
-      )
-  })
-
-  # --- Radar: full redraw on country selection (scatterpolar, no proxy needed) ---
-  output$radar <- renderPlotly({
-    sel   <- if (input$country_select   == "") NULL else input$country_select
-    comp2 <- if (input$country2_select  == "") NULL else input$country2_select
-    build_radar_plot(scores_full, sel, comp2)
-  })
-
+  output$radar <- renderPlotly(
+    build_radar_plot(scores_reactive(), input$country_select, input$country2_select)
+  )
 }
 
 # =============================================================================
 # SECTION 6 — App call
 # =============================================================================
 
-# Guard shinyApp() so this file can be sourced for unit testing without
-# starting a Shiny server. When run via shiny::runApp() or Rscript app.R,
-# isRunning() is FALSE at source time but shinyApp() returns the app object
-# (which runApp() picks up). The guard prevents auto-launch when sourced.
+# The tests set shiny.testmode so that they can source this file without starting the app
 if (!isTRUE(getOption("shiny.testmode"))) {
   shinyApp(ui, server)
 }

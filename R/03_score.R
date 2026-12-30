@@ -118,6 +118,8 @@ score_risk <- function(lac) {
     rcp45_2050 = pmin(pmax(lac$hazard_exposure_score + lac$ha_change_rcp45_2050, 0), 10),
     rcp85_2050 = pmin(pmax(lac$hazard_exposure_score + lac$ha_change_rcp85_2050, 0), 10)
   )
+  lac$hazard_exposure_rcp45_2050 <- he$rcp45_2050
+  lac$hazard_exposure_rcp85_2050 <- he$rcp85_2050
   for (s in SCENARIOS) {
     lac[[paste0("risk_", s)]] <- risk_formula(he[[s]], lac$vulnerability, lac$lack_coping_capacity)
     lac[[paste0("risk_class_", s)]] <- risk_class(lac[[paste0("risk_", s)]])
