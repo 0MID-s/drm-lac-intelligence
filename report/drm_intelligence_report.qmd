@@ -339,7 +339,7 @@ ranked |>
 
 ## Data sources
 
-The files were retrieved on `r format(as.Date(min(srcs$retrieved)), "%d %B %Y")` by `R/01_fetch.R`, the CCRIF SPC member list one day later. Checksums and full addresses are in `data/raw/SOURCES.csv`. Missing values stay missing.
+The files were retrieved on `r format(as.Date(min(srcs$retrieved)), "%d %B %Y")` by `R/01_fetch.R`, the CCRIF SPC member list on `r format(as.Date(srcs$retrieved[srcs$id == "ccrif"]), "%d %B %Y")`. Checksums and full addresses are in `data/raw/SOURCES.csv`. Missing values stay missing.
 
 ```{r}
 #| label: tbl-data-sources
