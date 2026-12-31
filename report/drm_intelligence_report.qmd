@@ -96,6 +96,12 @@ stopifnot(ranked$country[ranked$inform_risk_class == "Very High"] == "Haiti",
 rank_of <- function(x) rank(-x, ties.method = "min")[match(c("HTI", "HND", "GTM"), scores$iso3)]
 stopifnot(rank_of(scores$vulnerability * scores$lack_coping_capacity) == c(1, 2, 4),
           rank_of(scores$hazard_exposure_score) == c(10, 7, 3))
+# The same without the volcano score: Haiti is 2nd on hazard, and Mexico stays above Guatemala on hazard and below it on risk
+he_no_volcano <- inverted_geo_mean(scores, setdiff(scoring$HAZARD_COLS, "hz_volcano"))
+mex_gtm       <- match(c("MEX", "GTM"), scores$iso3)
+stopifnot(rank_of(he_no_volcano)[1] == 2,
+          diff(scores$hazard_exposure_score[mex_gtm]) < 0, diff(he_no_volcano[mex_gtm]) < 0, diff(scores$risk_baseline[mex_gtm]) > 0,
+          diff(scoring$risk_formula(he_no_volcano, scores$vulnerability, scores$lack_coping_capacity)[mex_gtm]) > 0)
 no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
 no_e1_hi  <- ranked$country[is.na(ranked$sendai_e1_score) & ranked$risk_class_baseline %in% c("High", "Very High")]
 lost      <- scores$country[which(scores$mangrove_change_clear & scores$mangrove_change_pct < 0)]
@@ -116,7 +122,7 @@ Scenario shown: **`r SCENARIO_LABELS[[params$scenario]]`**.`r if (params$scenari
 - **Risk is highest in `r listing(ranked$country[1:3])`.** `r N_word(length(high))` countries are in the class High: `r listing(high)`. `r N_word(n_vhigh)` `r if (n_vhigh == 1) "country reaches" else "countries reach"` Very High. INFORM's own 2025 index also counts conflict, epidemics and tsunami, but not volcanoes: it puts Haiti in Very High and `r listing(inform_only)` in High, but `r listing(report_only)` in Medium. `r N_word(length(always_high))` countries are High or above in every sensitivity test: `r listing(always_high)`.
 - **Haiti ranks first in every test.** In 1,000 random draws of the hazard weights (±20%), at least `r n_word(draws$top5_kept)` of the five highest-ranked countries stay in the top five.
 - **Newer INFORM values change `r n_word(edition$class_changes)` classes, but not the first place.** INFORM updated its top-level scores on 7 December 2026 [@inform-update]. The files have no combined score per hazard, so they cannot replace the 2025 edition and serve only as a sensitivity test. With them, the rank correlation with the main result is `r f2(edition$spearman)`. The class changes are: `r moved_to(class_new)`.
-- **Hazard alone does not explain risk.** Haiti and Chile have almost the same hazard score (`r f1(at("HTI", "hazard_exposure_score"))` and `r f1(at("CHL", "hazard_exposure_score"))`), but their risk scores are `r f1(at("HTI", "risk_baseline"))` and `r f1(at("CHL", "risk_baseline"))`.
+- **Hazard alone does not explain risk.** Mexico has a higher hazard score than Guatemala (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("GTM", "hazard_exposure_score"))`), but a lower risk score (`r f1(at("MEX", "risk_baseline"))` and `r f1(at("GTM", "risk_baseline"))`). This also holds without the volcano score.
 - **The projected change to 2050 is small next to today's differences.** Risk rises by at most `r f2(max(chg45, na.rm = TRUE))` points under RCP4.5 and `r f2(max(chg85, na.rm = TRUE))` under RCP8.5, while the countries lie `r f2(diff(range(scores$risk_baseline)))` points apart today. The published score keeps a conflict part constant. Without that part the largest rises are `r f2(largest[["RCP4.5, 2050, conflict part taken out"]])` and `r f2(largest[["RCP8.5, 2050, conflict part taken out"]])`. The change comes from flood, drought, malaria and dengue alone. Cyclone, earthquake, volcano, vulnerability and coping capacity stay at today's level.
 - **`r N_word(length(no_e1))` countries have no score for their national disaster risk reduction strategy** in the Sendai Framework data used here. `r N_word(length(no_e1_hi))` of them are in the class High: `r listing(no_e1_hi)`. INFORM's files of December 2026 have a score for one of the `r n_word(length(no_e1))`: `r now_e1`.
 
@@ -309,7 +315,7 @@ The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015�
 
 # Conclusions
 
-1. **Haiti and Honduras stand out for social weakness more than for hazard.** Of the 27 countries they rank 1st and 2nd on vulnerability and lack of coping capacity taken together, but only 10th and 7th on hazard. Guatemala is high on both: 4th and 3rd.
+1. **Haiti stands apart on social weakness.** Of the 27 countries it ranks 1st on vulnerability and lack of coping capacity taken together, but only 10th on hazard. On the same two measures, Honduras ranks 2nd and 7th and Guatemala 4th and 3rd, with scores close to each other. The places on hazard depend on the volcano score that this report adds. Without it, Haiti ranks 2nd on hazard.
 2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Under RCP8.5, risk around 2050 rises in `r length(rises)` countries through flood, drought, malaria and dengue. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
 3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score, neither in INFORM nor in the UN SDG database [@un-sdg]. Support for strategy and reporting should come before instruments that depend on them.
 4. **Countries with higher risk tend to spend less on insurance, measured as a share of GDP.** The rank correlation is `r sub("-", "−", f2(rho_ins))`, a pattern and not proof of a cause. CCRIF SPC is a separate matter: it insures governments of the Caribbean and Central America. All `r n_word(sum(pool_high))` countries there in the class High are members: `r listing(ranked$country[pool_high])`. With the INFORM values of December 2026 it is `r n_word(sum(pool_new & ranked$ccrif_member))` of `r n_word(sum(pool_new))`.
