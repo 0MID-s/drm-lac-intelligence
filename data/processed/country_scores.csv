@@ -1,6 +1,6 @@
 iso3,country,sub_region,sids,risk_rank,hazard_exposure_score,vulnerability,lack_coping_capacity,risk_baseline,risk_rcp45_2050,risk_rcp85_2050,risk_class_baseline,risk_class_rcp45_2050,risk_class_rcp85_2050,ews_enablers_score,recovery_readiness_score,nbs_mangrove_score,ccrif_member,finance_options
 HTI,Haiti,Caribbean,TRUE,1,6.0889,6.7,7.3,6.678,6.7859,6.8211,High,High,High,5.2825,0.8388,6.4271,TRUE,technical assistance; parametric insurance (CCRIF member)
-HND,Honduras,Central America,FALSE,2,6.484,5.5,5.9,5.9478,6.0381,6.0676,High,High,High,,3.4161,6.9959,FALSE,technical assistance; parametric insurance (not a CCRIF member)
+HND,Honduras,Central America,FALSE,2,6.484,5.5,5.9,5.9478,6.0381,6.0676,High,High,High,,3.4161,6.9959,TRUE,technical assistance; parametric insurance (CCRIF member)
 GTM,Guatemala,Central America,FALSE,3,6.6301,6.2,5,5.9015,5.9892,5.9892,High,High,High,7.0294,2.1934,6.5605,TRUE,contingent credit; parametric insurance (CCRIF member)
 NIC,Nicaragua,Central America,FALSE,4,6.3051,4,6.5,5.473,5.6684,5.6953,High,High,High,,2.3413,7.1262,TRUE,technical assistance; parametric insurance (CCRIF member)
 VEN,Venezuela,South America,FALSE,5,5.0459,4.5,7,5.4169,5.5564,5.5902,High,High,High,,1.7666,7.8533,FALSE,technical assistance; parametric insurance (not a CCRIF member)
@@ -9,7 +9,7 @@ BOL,Bolivia,South America,FALSE,7,5.8532,4.6,5.2,5.1926,5.3364,5.3918,High,High,
 PER,Peru,South America,FALSE,8,6.595,5.3,4,5.1902,5.2931,5.3182,High,High,High,9.1765,3.1496,5.8233,FALSE,contingent credit; parametric insurance (not a CCRIF member)
 COL,Colombia,South America,FALSE,9,6.7208,6.2,3.1,5.055,5.1047,5.1047,High,High,High,8.7374,4.4776,7.8776,FALSE,contingent credit; parametric insurance (not a CCRIF member)
 DOM,Dominican Republic,Caribbean,TRUE,10,6.5955,4.1,4.3,4.8809,4.9538,4.9538,Medium,Medium,Medium,,4.3,6.5424,FALSE,technical assistance; parametric insurance (not a CCRIF member)
-SLV,El Salvador,Central America,FALSE,11,6.2139,4.6,3.7,4.7291,4.8284,4.8526,Medium,Medium,Medium,9.6824,3.0077,6.8126,TRUE,parametric insurance (CCRIF member)
+SLV,El Salvador,Central America,FALSE,11,6.2139,4.6,3.7,4.7291,4.8284,4.8526,Medium,Medium,Medium,9.6824,3.0077,6.8126,FALSE,parametric insurance (not a CCRIF member)
 MEX,Mexico,Central America,FALSE,12,7.1033,4.2,3.5,4.709,4.731,4.7527,Medium,Medium,Medium,8.9239,4.8705,8.3807,FALSE,parametric insurance (not a CCRIF member)
 PAN,Panama,Central America,FALSE,13,5.1326,3.6,5.6,4.6947,4.7845,4.7549,Medium,Medium,Medium,5.8545,4.9517,7.6123,TRUE,technical assistance; parametric insurance (CCRIF member)
 BLZ,Belize,Central America,TRUE,14,2.9053,4.8,4.8,4.0603,4.1514,4.1955,Medium,Medium,Medium,,4.6834,7.0192,TRUE,technical assistance; parametric insurance (CCRIF member)

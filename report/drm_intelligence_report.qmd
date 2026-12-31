@@ -81,6 +81,10 @@ stopifnot(edition$first == "HTI", at("HTI", "sendai_e1_score") == 0.5, length(ne
           !any(scores$fin_contingent_credit & !flags_new$fin_contingent_credit))
 caribbean <- dplyr::filter(scores, sub_region == "Caribbean")
 in_high   <- ranked$risk_class_baseline %in% c("High", "Very High")
+# CCRIF SPC insures governments of the Caribbean and Central America, so count only the countries there
+pool_high <- in_high & ranked$sub_region != "South America"
+pool_new  <- ranked$iso3 %in% strsplit(edition$high_countries, " ")[[1]] & ranked$sub_region != "South America"
+stopifnot(ranked$ccrif_member[pool_high])
 no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
 no_e1_hi  <- ranked$country[is.na(ranked$sendai_e1_score) & ranked$risk_class_baseline %in% c("High", "Very High")]
 lost      <- scores$country[which(scores$mangrove_change_clear & scores$mangrove_change_pct < 0)]
@@ -279,7 +283,7 @@ tibble::tibble(
 ```
 
 - **Contingent credit.** One example is the World Bank's Catastrophe Deferred Drawdown Option. It is open to IBRD-eligible countries that have an adequate macroeconomic policy framework and a satisfactory programme to manage disaster risk [@cat-ddo]. The rule tests only a proxy for the last condition.
-- **Parametric insurance.** CCRIF SPC insures tropical cyclones, earthquakes, excess rainfall and river flooding, among other risks [@ccrif]. In all, `r sum(scores$ccrif_member)` of the `r nrow(scores)` countries are members. The others would need another provider.
+- **Parametric insurance.** CCRIF SPC insures tropical cyclones, earthquakes, excess rainfall and river flooding, among other risks [@ccrif]. In all, `r sum(scores$ccrif_member)` of the `r nrow(scores)` countries are members. The others would need another provider. The pages of CCRIF SPC disagree on two countries; this report follows "About us", which lists Honduras and not El Salvador.
 
 # Links to the Sendai Framework
 
@@ -297,7 +301,7 @@ The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015â
 1. **Haiti, Honduras and Guatemala stand out for social weakness more than for hazard.** Mexico and Colombia have higher hazard scores (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("COL", "hazard_exposure_score"))`, against `r f1(at("HTI", "hazard_exposure_score"))` to `r f1(at("GTM", "hazard_exposure_score"))`) but lower risk.
 2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Under RCP8.5, risk around 2050 rises in `r length(rises)` countries through flood, drought, malaria and dengue. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
 3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score, neither in INFORM nor in the UN SDG database [@un-sdg]. Support for strategy and reporting should come before instruments that depend on them.
-4. **Insurance markets tend to be thinner where risk is higher.** Only `r n_word(sum(ranked$ccrif_member & in_high))` of the `r n_word(sum(in_high))` countries in the class High belong to the regional risk pool CCRIF SPC: `r listing(ranked$country[ranked$ccrif_member & in_high])`. With the INFORM values of December 2026 it is `r n_word(sum(strsplit(edition$high_countries, " ")[[1]] %in% scores$iso3[scores$ccrif_member]))` of `r n_word(length(strsplit(edition$high_countries, " ")[[1]]))`.
+4. **Insurance premiums tend to be lower where risk is higher.** The rank correlation is `r sub("-", "âˆ’", f2(rho_ins))`, a pattern and not proof of a cause. CCRIF SPC is a separate matter: it insures governments of the Caribbean and Central America. All `r n_word(sum(pool_high))` countries there in the class High are members: `r listing(ranked$country[pool_high])`. With the INFORM values of December 2026 it is `r n_word(sum(pool_new & ranked$ccrif_member))` of `r n_word(sum(pool_new))`.
 
 # Scores by Country
 
@@ -324,7 +328,7 @@ ranked |>
 
 ## Data sources
 
-All files were retrieved on `r format(as.Date(max(srcs$retrieved)), "%d %B %Y")` by `R/01_fetch.R`. Checksums and full addresses are in `data/raw/SOURCES.csv`. Missing values stay missing.
+The files were retrieved on `r format(as.Date(min(srcs$retrieved)), "%d %B %Y")` by `R/01_fetch.R`, the CCRIF SPC member list one day later. Checksums and full addresses are in `data/raw/SOURCES.csv`. Missing values stay missing.
 
 ```{r}
 #| label: tbl-data-sources

@@ -148,5 +148,5 @@ test_that("DATA-07: 27 countries in three UN regions; SIDS flag follows the UN l
   expect_setequal(master$iso3[master$sids],
                   c("ATG", "BRB", "BLZ", "DOM", "GRD", "GUY", "HTI", "JAM", "LCA", "SUR", "TTO", "VCT"))
   expect_setequal(master$iso3[master$ccrif_member],
-                  c("ATG", "BRB", "BLZ", "GRD", "GTM", "HTI", "JAM", "NIC", "PAN", "SLV", "LCA", "TTO", "VCT"))
+                  c("ATG", "BRB", "BLZ", "GRD", "GTM", "HTI", "JAM", "NIC", "PAN", "HND", "LCA", "TTO", "VCT"))
 })

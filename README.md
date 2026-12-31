@@ -93,7 +93,7 @@ testthat::test_dir("dashboard/tests/testthat")     # tests of the dashboard
 
 ## Data sources
 
-Retrieved on 30 December 2026.
+Retrieved on 30 December 2026, the CCRIF SPC member list on 31 December.
 
 | Source | Used for | Licence |
 |---|---|---|

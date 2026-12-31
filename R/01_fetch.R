@@ -108,9 +108,9 @@ SOURCE_REGISTER <- tibble::tribble(
   "https://unstats.un.org/unsd/methodology/m49/overview/",
   "Classification only (region and SIDS membership)", "https://unstats.un.org/unsd/methodology/m49/", NA,
 
-  "ccrif", "CCRIF SPC", "Member countries", "As served on the retrieval date",
-  "https://www.ccrif.org/member-countries",
-  "Membership only", "https://www.ccrif.org/member-countries", NA
+  "ccrif", "CCRIF SPC", "About us: list of members", "As served on the retrieval date",
+  "https://www.ccrif.org/about-us",
+  "Membership only", "https://www.ccrif.org/about-us", NA
 )
 
 # ── Download helpers ──────────────────────────────────────────────────────────
@@ -161,17 +161,32 @@ to_number <- function(x) {
 
 # ── Section 1: Countries, UN region, SIDS list, CCRIF membership ──────────────
 
-# Address part used by ccrif.org for each member government in this study
-CCRIF_SLUGS <- c(
-  "antigua_barbuda" = "ATG", "barbados" = "BRB", "belize" = "BLZ", "el-salvador" = "SLV",
-  "grenada" = "GRD", "guatemala" = "GTM", "haiti" = "HTI", "jamaica" = "JAM",
-  "nicaragua" = "NIC", "panama" = "PAN", "st-lucia" = "LCA",
-  "st-vincent-grenadines" = "VCT", "trinidad-tobago" = "TTO"
+# Name used by ccrif.org for each member government in this study
+CCRIF_NAMES <- c(
+  "Antigua and Barbuda" = "ATG", "Barbados" = "BRB", "Belize" = "BLZ", "Grenada" = "GRD",
+  "Guatemala" = "GTM", "Haiti" = "HTI", "Honduras" = "HND", "Jamaica" = "JAM",
+  "Nicaragua" = "NIC", "Panama" = "PAN", "St. Lucia" = "LCA",
+  "St. Vincent and the Grenadines" = "VCT", "Trinidad and Tobago" = "TTO"
 )
 CCRIF_OUTSIDE_STUDY <- c(
-  "anguilla", "bahamas", "bermuda", "british-virgin-islands", "cayman-islands", "dominica",
-  "montserrat", "st-kitts-nevis", "st-maarten", "turks-caicos-islands"
+  "Anguilla", "The Bahamas", "Bermuda", "British Virgin Islands", "Cayman Islands", "Dominica",
+  "Montserrat", "St. Kitts and Nevis", "Sint Maarten", "Turks and Caicos Islands"
 )
+
+#' ISO codes of the member governments listed on the page "About us" of ccrif.org
+#'
+#' The page "Member countries" is not used. On 31 December 2026 it left out Honduras, which
+#' "About us" lists and which received a payout in 2024, and still linked El Salvador.
+read_ccrif_members <- function(file) {
+  items   <- trimws(xml2::xml_text(xml2::xml_find_all(xml2::read_html(file), "//li")))
+  groups  <- grep("^[0-9]+ (Caribbean|Central American) governments:", items, value = TRUE)
+  members <- trimws(unlist(strsplit(sub("^[^:]*:", "", groups), ",")))
+  unknown <- setdiff(members, c(names(CCRIF_NAMES), CCRIF_OUTSIDE_STUDY))
+  if (length(groups) != 2 || length(unknown) > 0) {
+    stop("CCRIF member list has changed; unknown entries: ", paste(unknown, collapse = ", "), call. = FALSE)
+  }
+  unname(CCRIF_NAMES[intersect(members, names(CCRIF_NAMES))])
+}
 
 fetch_countries <- function(src_dir) {
   m49_file <- download_source(register_row("m49")$url, file.path(src_dir, "m49.html"))
@@ -188,16 +203,10 @@ fetch_countries <- function(src_dir) {
   require_all_countries(m49$iso3, "UN M49")
 
   ccrif_file <- download_source(register_row("ccrif")$url, file.path(src_dir, "ccrif_members.html"))
-  links <- xml2::xml_attr(xml2::xml_find_all(xml2::read_html(ccrif_file), "//a[@href]"), "href")
-  slugs <- unique(sub("[?#].*$", "", sub("^.*/membercountry/", "", grep("/membercountry/", links, value = TRUE))))
-  unknown <- setdiff(slugs, c(names(CCRIF_SLUGS), CCRIF_OUTSIDE_STUDY))
-  if (length(slugs) == 0 || length(unknown) > 0) {
-    stop("CCRIF member page has changed; unknown entries: ", paste(unknown, collapse = ", "), call. = FALSE)
-  }
 
   tibble::tibble(iso3 = LAC_ISO3, country = unname(COUNTRY_NAMES[LAC_ISO3])) |>
     dplyr::left_join(m49, by = "iso3") |>
-    dplyr::mutate(ccrif_member = iso3 %in% CCRIF_SLUGS[intersect(slugs, names(CCRIF_SLUGS))])
+    dplyr::mutate(ccrif_member = iso3 %in% read_ccrif_members(ccrif_file))
 }
 
 # ── Section 2: INFORM Risk Index ──────────────────────────────────────────────
