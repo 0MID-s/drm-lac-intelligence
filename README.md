@@ -4,7 +4,7 @@ A disaster risk management (DRM) comparison of 27 countries in Latin America and
 
 <p><img src="docs/images/cover.png" width="100%" alt="Of 27 countries, Haiti ranks first in every test. Drawing: the outlines of the 27 countries in the order of their disaster risk score, from 6.68 in Haiti to 2.42 in Barbados. The first nine are in the class High."></p>
 
-**Haiti ranks first of 27 countries in every sensitivity test. Today, nine countries are in the class High.** The scores compare countries. They do not forecast losses, and the change to 2050 does not cover cyclone wind.
+**Haiti ranks first of 27 countries in every sensitivity test. In the main result, nine countries are in the class High today.** The scores compare countries. They do not forecast losses, and the change to 2050 does not cover cyclone wind.
 
 All inputs are published data. They are fetched by code, stored in `data/raw/` and listed with edition, licence and checksum in [`data/raw/SOURCES.csv`](data/raw/SOURCES.csv). A gap in a source stays a gap.
 
@@ -42,9 +42,9 @@ The 2050 columns change only flood, drought, malaria and dengue. Cyclone, earthq
 </picture>
 </p>
 
-- Nine countries are in the class High; none is in the class Very High. INFORM's own 2025 index also counts conflict, epidemics and tsunami, but not volcanoes: it puts Haiti in Very High and Brazil in High, but Nicaragua, Bolivia and Peru in Medium. Four of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala and Venezuela.
+- In the main result, nine countries are in the class High; none is in the class Very High. INFORM's own 2025 index also counts conflict, epidemics and tsunami, but not volcanoes: it puts Haiti in Very High and Brazil in High, but Nicaragua, Bolivia and Peru in Medium. Four of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala and Venezuela.
 - Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the main result stays at 0.98 or higher.
-- The projected change to 2050 from flood, drought, malaria and dengue is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. One country moves to another class: Suriname, from Low to Medium.
+- The projected change to 2050 from flood, drought, malaria and dengue is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. One country moves to another class: Suriname, from Low to Medium. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. Haiti then also reaches Very High.
 - Seven countries have no E-1 score in INFORM 2025. Three of them (Honduras, Nicaragua and Venezuela) are in the class High. INFORM's files of December 2026 have a score for one of the seven, Brazil.
 
 ### What a newer INFORM file changes
@@ -141,5 +141,7 @@ This is independent work. None of the publishers named here has reviewed or endo
 - World Bank, World Development Indicators, Worldwide Governance Indicators and Global Financial Development Database, CC BY 4.0
 - International Labour Organization, ILOSTAT, SDG indicator 1.3.1, CC BY 4.0
 - Natural Earth, country borders, public domain
+
+**Use of AI:** Claude, an AI model, helped with the code, the analysis and the texts.
 
 The [MIT licence](LICENSE) covers the code in this repository. It does not cover data or publications by others.
