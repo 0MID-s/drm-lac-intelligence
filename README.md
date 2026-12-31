@@ -2,6 +2,10 @@
 
 A disaster risk management (DRM) comparison of 27 countries in Latin America and the Caribbean. It covers five hazards today: tropical cyclone, flood, earthquake, volcano and drought. For around 2050 under RCP4.5 and RCP8.5 it adds the published change in flood, drought, malaria and dengue. Everything else stays at today's level.
 
+<p><img src="docs/images/cover.png" width="100%" alt="Of 27 countries, Haiti ranks first in every test. Drawing: the outlines of the 27 countries in the order of their disaster risk score, from 6.68 in Haiti to 2.42 in Barbados. The first nine are in the class High."></p>
+
+**Haiti ranks first of 27 countries in every sensitivity test. Today, nine countries are in the class High.** The scores compare countries. They do not forecast losses, and the change to 2050 does not cover cyclone wind.
+
 All inputs are published data. They are fetched by code, stored in `data/raw/` and listed with edition, licence and checksum in [`data/raw/SOURCES.csv`](data/raw/SOURCES.csv). A gap in a source stays a gap.
 
 **Read the report:** download [`report/drm_intelligence_report.html`](report/drm_intelligence_report.html) and open it in a browser. It is one file and works offline.
@@ -31,6 +35,13 @@ The main result uses the INFORM Risk Index 2025, version 0.7.0 of 31 March 2025.
 
 The 2050 columns change only flood, drought, malaria and dengue. Cyclone, earthquake, volcano, vulnerability, coping capacity and population stay at today's level. The year 2050 stands for an average over several decades around it.
 
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/risk-matrix-dark.png">
+  <img src="docs/images/risk-matrix.png" width="100%" alt="Haiti stands apart on vulnerability and coping combined. Chart: one dot for each country, hazard and exposure from left to right, vulnerability and lack of coping capacity upwards, with curves at the limits of the risk classes.">
+</picture>
+</p>
+
 - Nine countries are in the class High; none is in the class Very High. Four of the nine stay High or above in every sensitivity test: Haiti, Honduras, Guatemala and Venezuela.
 - Haiti ranks first in every sensitivity test. If the hazard weights vary by ±20%, the rank correlation with the main result stays at 0.98 or higher.
 - The projected change to 2050 from flood, drought, malaria and dengue is small next to today's differences: at most 0.30 points under RCP8.5, while the countries lie 4.25 points apart. Without the conflict part, which the published score keeps constant, the largest rise is 0.55. One country moves to another class: Suriname, from Low to Medium.
@@ -52,7 +63,8 @@ INFORM updated its top-level scores on 7 December 2026. The files hold no combin
 - The five hazards, their equal weights, the scale for volcanic hazard and the limits of the financing rules are choices made in this project. The report tests the main ones.
 - There are no figures for disaster losses, building standards or the insurance protection gap, because no source was found that covers these countries and allows its data to be republished.
 
-## Run it
+<details>
+<summary><b>Run it</b></summary>
 
 You need R, Quarto and `renv`. Tested with R 4.5.3 and Quarto 1.8.25. Run everything from the project root.
 
@@ -77,6 +89,8 @@ source("shared/tests/run_tests.R")                 # tests of data, scores, char
 testthat::test_dir("dashboard/tests/testthat")     # tests of the dashboard
 ```
 
+</details>
+
 ## Data sources
 
 Retrieved on 30 December 2026.
@@ -93,7 +107,8 @@ Retrieved on 30 December 2026.
 | ILO, SDG indicator 1.3.1 | Social protection coverage | CC BY 4.0 |
 | UN M49 and CCRIF SPC member list | Regions, small island states, membership | Facts only |
 
-## Project structure
+<details>
+<summary><b>Project structure</b></summary>
 
 ```
 R/
@@ -111,6 +126,8 @@ dashboard/               # Shiny app with its own copy of the scores, and its te
 shared/                  # Helper functions and tests
 renv.lock                # Package versions
 ```
+
+</details>
 
 ## Credits and licence
 
