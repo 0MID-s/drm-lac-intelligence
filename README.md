@@ -142,6 +142,4 @@ This is independent work. None of the publishers named here has reviewed or endo
 - International Labour Organization, ILOSTAT, SDG indicator 1.3.1, CC BY 4.0
 - Natural Earth, country borders, public domain
 
-**Use of AI:** Claude, an AI model, helped with the code, the analysis and the texts.
-
 The [MIT licence](LICENSE) covers the code in this repository. It does not cover data or publications by others.
