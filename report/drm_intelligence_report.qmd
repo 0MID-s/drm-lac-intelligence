@@ -92,6 +92,10 @@ report_only <- ranked$country[in_high & !own_high]
 stopifnot(ranked$country[ranked$inform_risk_class == "Very High"] == "Haiti",
           ranked$inform_risk_class[ranked$country %in% inform_only] == "High",
           ranked$inform_risk_class[ranked$country %in% report_only] == "Medium")
+# Stop if new data changes the ranks named in the first conclusion
+rank_of <- function(x) rank(-x, ties.method = "min")[match(c("HTI", "HND", "GTM"), scores$iso3)]
+stopifnot(rank_of(scores$vulnerability * scores$lack_coping_capacity) == c(1, 2, 4),
+          rank_of(scores$hazard_exposure_score) == c(10, 7, 3))
 no_e1     <- ranked$country[is.na(ranked$sendai_e1_score)]
 no_e1_hi  <- ranked$country[is.na(ranked$sendai_e1_score) & ranked$risk_class_baseline %in% c("High", "Very High")]
 lost      <- scores$country[which(scores$mangrove_change_clear & scores$mangrove_change_pct < 0)]
@@ -305,7 +309,7 @@ The indices are linked to the Sendai Framework for Disaster Risk Reduction 2015â
 
 # Conclusions
 
-1. **Haiti, Honduras and Guatemala stand out for social weakness more than for hazard.** Mexico and Colombia have higher hazard scores (`r f1(at("MEX", "hazard_exposure_score"))` and `r f1(at("COL", "hazard_exposure_score"))`, against `r f1(at("HTI", "hazard_exposure_score"))` to `r f1(at("GTM", "hazard_exposure_score"))`) but lower risk.
+1. **Haiti and Honduras stand out for social weakness more than for hazard.** Of the 27 countries they rank 1st and 2nd on vulnerability and lack of coping capacity taken together, but only 10th and 7th on hazard. Guatemala is high on both: 4th and 3rd.
 2. **Lower vulnerability would offset the projected change in many countries, but not in all.** Under RCP8.5, risk around 2050 rises in `r length(rises)` countries through flood, drought, malaria and dengue. A vulnerability score lower by half a point would offset the rise in `r n_word(sum(offset_pub))` of them. With the constant conflict part taken out it would do so in only `r n_word(sum(offset_alt))`, and Haiti is not among them. This holds only for the hazards that the projections cover. It says nothing about stronger cyclones.
 3. **Missing reports are a finding in themselves.** `r listing(no_e1_hi)` are in the class High and have no E-1 score, neither in INFORM nor in the UN SDG database [@un-sdg]. Support for strategy and reporting should come before instruments that depend on them.
 4. **Insurance premiums tend to be lower where risk is higher.** The rank correlation is `r sub("-", "âˆ’", f2(rho_ins))`, a pattern and not proof of a cause. CCRIF SPC is a separate matter: it insures governments of the Caribbean and Central America. All `r n_word(sum(pool_high))` countries there in the class High are members: `r listing(ranked$country[pool_high])`. With the INFORM values of December 2026 it is `r n_word(sum(pool_new & ranked$ccrif_member))` of `r n_word(sum(pool_new))`.
